@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="uk" data-dial="diver">
+<head>
+<meta charset="utf-8">
+<title>Помічник адміністратора</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icons/icon-192.png">
+<meta name="theme-color" content="#0d3b42">
+<style>
+/* Три циферблати: кожен задає колір усього екрана */
+:root{color-scheme:dark;--bg:#0d3b42;--face:#082a30;--rim:#c9d3d2;--ink:#f1f6f3;--dim:#a5c3c3;--accent:#ff7a59;--line:#2b6068}
+[data-dial=field]{--bg:#34342f;--face:#1f1f1c;--rim:#8d8a7e;--ink:#f3eedd;--dim:#c0baa6;--accent:#ff6b4a;--line:#55544b}
+[data-dial=dress]{--bg:#5a1722;--face:#f4efe6;--rim:#e0c9b4;--ink:#fff3ec;--dim:#e2b9b4;--accent:#ffb59c;--line:#83353f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 Roboto,"Segoe UI",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;user-select:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+main{height:100%;display:grid;grid-template-columns:min(46vw,100vh) minmax(0,1fr);gap:clamp(14px,3vw,48px);align-items:center;
+ padding:max(12px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+#dial{display:block;width:100%;max-height:calc(100vh - 24px);background:none;border:0;padding:0}
+#dial svg{display:block;width:100%;height:auto;max-height:calc(100vh - 24px)}
+.info{display:grid;gap:clamp(8px,2.6vh,28px);align-content:center}
+#time{font-size:clamp(46px,min(20vh,11vw),170px);font-weight:300;line-height:.95;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+#date{font-size:clamp(17px,5.2vh,34px);color:var(--dim);margin-top:.2em}
+#date::first-letter{text-transform:uppercase}
+.wx{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.wx>:empty{display:none}
+.wx svg{width:clamp(34px,11vh,72px);height:auto;flex:none}
+#temp{font-size:clamp(28px,10vh,64px);line-height:1;font-variant-numeric:tabular-nums}
+#cond{font-size:clamp(14px,4vh,22px);line-height:1.3}
+#cond small{display:block;color:var(--dim);font-size:max(13px,.85em)}
+#days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;border-top:1px solid var(--line);padding-top:clamp(6px,1.8vh,16px);font-size:clamp(13px,3.7vh,20px)}
+#days:empty{display:none}
+#days span{color:var(--dim)}#days b{font-weight:500;white-space:nowrap}
+#next{list-style:none;margin:0;padding:clamp(6px,1.8vh,16px) 0 0;border-top:1px solid var(--line);font-size:clamp(15px,4.3vh,24px)}
+#next li{display:flex;gap:12px;align-items:baseline}
+#next b{flex:1;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#next span{color:var(--dim);white-space:nowrap}
+#next .soon span{color:var(--accent)}
+.bar{position:fixed;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));display:flex;gap:4px;transition:opacity .4s;z-index:3}
+.bar button{width:48px;height:48px;border:0;border-radius:50%;background:var(--line);display:grid;place-items:center}
+.bar svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.idle .bar{opacity:0;pointer-events:none}
+#shade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.5s;z-index:2}
+.night #shade{opacity:.72}
+@media (orientation:portrait){
+ body{overflow-y:auto}
+ main{grid-template-columns:minmax(0,1fr);height:auto;min-height:100%;align-content:center}
+ #dial svg{max-height:52vh}
+ #time{font-size:clamp(56px,21vw,150px)}
+ #date{font-size:clamp(18px,5vw,32px)}#temp{font-size:clamp(34px,11vw,64px)}
+ #cond,#days{font-size:16px}#next{font-size:18px}.wx svg{width:52px}
+}
+dialog{width:min(640px,100vw);max-width:none;height:100%;max-height:none;margin:0 0 0 auto;border:0;padding:16px 20px 32px;background:var(--bg);color:var(--ink);overflow-y:auto;user-select:text}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:24px;margin:0;flex:1}dialog h3{font-size:18px;margin:26px 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row label{flex:1 1 130px;font-size:14px;color:var(--dim)}
+dialog input:not([type=checkbox]),dialog select{display:block;width:100%;height:48px;margin-top:4px;padding:0 12px;border:1px solid var(--dim);border-radius:8px;background:#0004;color:var(--ink);font-size:16px}
+dialog option{color:#111;background:#fff}
+dialog button{min-height:48px;padding:0 16px;border:1px solid var(--dim);border-radius:8px;background:none}
+dialog button.main{background:var(--ink);color:#1a1a1a;border-color:var(--ink);font-weight:500}
+dialog button[aria-pressed=true]{background:var(--ink);color:#1a1a1a}
+.check{display:flex;gap:10px;align-items:center;min-height:48px}.check input{width:24px;height:24px;accent-color:var(--accent)}
+#list,#cities{list-style:none;margin:10px 0 0;padding:0}
+#list li{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+#list li div{flex:1;overflow-wrap:anywhere}#list small{display:block;color:var(--dim);font-size:14px}
+#cities button{width:100%;text-align:left;margin-bottom:6px}
+.note{color:var(--dim);font-size:14px;margin:8px 0}.note a{color:inherit}
+/* ---------- панель адміністратора ---------- */
+:root{--tile:#175660}[data-dial=field]{--tile:#4a4942}[data-dial=dress]{--tile:#7a2b39}
+#panel{display:none}
+.adm main{grid-template:minmax(0,1fr) auto/minmax(150px,27vw) minmax(0,1fr);height:100%;gap:6px clamp(14px,2.4vw,32px)}
+.adm #dial{grid-area:1/1;height:100%}.adm #dial svg{height:100%;max-height:none}
+.adm .info{grid-area:2/1;gap:4px}
+.adm #time{font-size:clamp(30px,13vh,72px)}.adm #date{font-size:clamp(14px,4vh,20px);white-space:nowrap}
+.adm .wx{flex-wrap:nowrap}.adm .wx svg{width:28px}.adm #temp{font-size:20px}.adm #cond{font-size:14px}.adm #cond small,.adm #days{display:none}
+.adm #next{font-size:14px;padding-top:4px}.adm #next li:nth-child(n+2){display:none}
+.adm #panel{grid-area:1/2/3/3;padding:4px;display:flex;flex-direction:column;height:100%;font-size:16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#panel h1{font-size:clamp(22px,7vh,34px);font-weight:500;line-height:1.1;margin:0}
+#panel h2{font-size:15px;font-weight:500;color:var(--dim);margin:14px 0 2px}
+#panel p{margin:6px 0}
+#panel ul{list-style:none;margin:0;padding:0}
+#panel button{min-height:46px;padding:0 16px;border:1px solid var(--dim);border-radius:10px;background:none;touch-action:manipulation}
+#panel button.main{background:var(--ink);color:#1a1a1a;border-color:var(--ink);font-weight:500}
+#panel button.sure{background:var(--accent);border-color:var(--accent);color:#1c1210}
+#panel button:disabled{opacity:.5}
+.pr{background:var(--tile);border-radius:12px;padding:12px 14px;margin-top:10px}
+.pr header{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap}.pr header span,.pr small,#panel .dim{color:var(--dim);font-size:14px}
+.pr li{margin-top:6px;overflow-wrap:anywhere}.pr s{color:var(--dim)}
+.pr footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#rec li{display:flex;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+#rec span{flex:1;overflow-wrap:anywhere}#rec time{color:var(--dim);font-size:14px;white-space:nowrap}
+#panel input{height:52px;width:12ch;padding:0 12px;border:1px solid var(--dim);border-radius:10px;background:#0004;font-size:24px;letter-spacing:.08em;font-variant-numeric:tabular-nums;user-select:text}
+#code{font-size:44px;font-variant-numeric:tabular-nums;letter-spacing:.06em;user-select:text}
+.row2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.bad{color:var(--accent)}
+.adm .bar{top:auto;bottom:8px;right:auto;left:max(8px,env(safe-area-inset-left));background:var(--bg);border-radius:30px;padding:4px}
+@media (orientation:portrait){body.adm{overflow:hidden}.adm main{grid-template:minmax(0,26vh) auto minmax(0,1fr)/minmax(0,1fr)}.adm #panel{grid-area:3/1}.adm .bar{bottom:auto;top:8px}}
+</style>
+</head>
+<body>
+<main>
+ <button id="dial" aria-label="Змінити циферблат"></button>
+ <section class="info">
+  <div><div id="time">--:--</div><div id="date"></div></div>
+  <div class="wx"><div id="icon"></div><div id="temp"></div><div id="cond"></div></div>
+  <div id="days"></div>
+  <ul id="next"></ul>
+ </section>
+ <section id="panel" aria-label="Родинне дерево"></section>
+</main>
+<div id="shade"></div>
+<div class="bar">
+ <button id="full" aria-label="На весь екран"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+ <button id="open" aria-label="Налаштування"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button>
+</div>
+
+<dialog id="dlg">
+ <div class="row"><h2>Налаштування</h2><button id="close" class="main">Готово</button></div>
+ <p class="note" id="warn" hidden>Браузер не дає зберігати дані з цього файлу, тож після закриття налаштування зникнуть.</p>
+ <h3>Події</h3>
+ <form id="evf">
+  <div class="row">
+   <label style="flex-basis:100%">Назва<input id="et" required maxlength="80" autocomplete="off"></label>
+   <label>Дата<input id="ed" type="date" required></label>
+   <label>Час, якщо є<input id="eh" type="time"></label>
+   <label>Повтор<select id="er"><option value="">Ні</option><option value="d">Щодня</option><option value="w">Щотижня</option><option value="y">Щороку</option></select></label>
+  </div>
+  <div class="row" style="margin-top:10px"><button class="main" id="es">Додати</button><button type="button" id="ec" hidden>Скасувати</button><button type="button" id="undo" hidden>Повернути видалене</button></div>
+ </form>
+ <ul id="list"></ul>
+ <h3>Погода</h3>
+ <form id="cf" class="row"><label>Місто<input id="city" required autocomplete="off"></label><button class="main" style="align-self:end">Знайти</button></form>
+ <ul id="cities"></ul><p class="note" id="cmsg" role="status"></p>
+ <h3>Циферблат</h3>
+ <div class="row" id="dials"></div>
+ <h3>Екран</h3>
+ <label class="check"><input type="checkbox" id="dimon"> Притемнювати вночі</label>
+ <div class="row"><label>Від<input type="time" id="n1"></label><label>До<input type="time" id="n2"></label></div>
+ <p class="note" id="wake"></p>
+ <p class="note">Прогноз: <a href="https://open-meteo.com/">Open-Meteo</a>. Події зберігаються лише на цьому телефоні.</p>
+</dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i), KEY='rv-helper-view';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const pad=n=>String(n).padStart(2,'0');
+let S={dial:'diver',city:null,events:[],dim:true,n1:'22:00',n2:'07:00',wx:null}, canSave=true;
+try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){canSave=false}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true}catch(e){canSave=false}$('warn').hidden=canSave};
+
+/* ---------- циферблат ---------- */
+const DIALS={diver:'Дайверський',field:'Польовий',dress:'Класичний'};
+const pol=(a,r)=>{const t=a*Math.PI/180;return[200+r*Math.sin(t),200-r*Math.cos(t)]};
+const line=(a,r1,r2,w,c)=>{const p=pol(a,r1),q=pol(a,r2);return`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${c}" stroke-width="${w}"/>`};
+const txt=(a,r,s,size,c,w=600)=>{const p=pol(a,r);return`<text x="${p[0]}" y="${p[1]}" fill="${c}" font-size="${size}" font-weight="${w}" text-anchor="middle" dominant-baseline="central">${s}</text>`};
+function drawDial(){
+ const d=S.dial, lume=d==='diver'?'#d8f5e6':d==='field'?'#f0e2b8':'#3a1319';
+ let g='';
+ if(d==='diver'){
+  g+='<circle cx="200" cy="200" r="184" fill="#0a1f24"/>';
+  for(let i=0;i<60;i++)if(i%5)g+=line(i*6,170,177,2,'#c9d3d2');
+  for(let i=1;i<12;i++)g+=i%2?line(i*30,163,179,5,'#f1f6f3'):txt(i*30,170,i*5,19,'#f1f6f3');
+  g+='<path d="M200 41 L190 21 H210Z" fill="#ff7a59"/><circle cx="200" cy="200" r="154" fill="url(#f)"/>';
+  for(let i=0;i<60;i++)g+=line(i*6,146,152,i%5?1.5:3,'#a5c3c3');
+  for(let i=1;i<12;i++)if(i!==3){if(i%3)g+=`<circle cx="${pol(i*30,126)[0]}" cy="${pol(i*30,126)[1]}" r="11" fill="${lume}"/>`;else g+=line(i*30,106,140,14,lume)}
+  g+=`<path d="M184 62 H216 L200 94Z" fill="${lume}"/>`;
+ }else if(d==='field'){
+  g+='<circle cx="200" cy="200" r="182" fill="url(#f)"/>';
+  for(let i=0;i<60;i++)g+=line(i*6,i%5?168:160,176,i%5?2:5,lume);
+  for(let i=1;i<=12;i++){if(i!==3)g+=txt(i*30,136,i,36,'#f3eedd',700);g+=txt(i*30,98,i===12?'00':i+12,15,'#c0baa6',500)}
+ }else{
+  g+='<circle cx="200" cy="200" r="182" fill="url(#f)"/><circle cx="200" cy="200" r="128" fill="none" stroke="#c9b8a4" stroke-width="1"/>';
+  for(let i=0;i<60;i++)g+=line(i*6,170,175,1.5,'#7a5a55');
+  const R=['XII','I','II','','IV','V','VI','VII','VIII','IX','X','XI'];
+  R.forEach((r,i)=>{if(r)g+=`<text x="200" y="60" transform="rotate(${i*30} 200 200)" fill="#4a1a22" font-size="31" font-family="Noto Serif,Georgia,serif" text-anchor="middle" dominant-baseline="central">${r}</text>`});
+ }
+ const light=d==='dress', win=pol(90,d==='diver'?124:136);
+ g+=`<rect x="${win[0]-20}" y="${win[1]-15}" width="40" height="30" rx="3" fill="${light?'#fffdf8':'#f3f1ea'}" stroke="${light?'#c9b8a4':'#777'}"/><text id="dw" x="${win[0]}" y="${win[1]+1}" fill="#1b1b1b" font-size="22" font-weight="600" text-anchor="middle" dominant-baseline="central"></text>`;
+ const hand=(id,len,w)=>{
+  const c=light?'#4a1a22':'#e6ebe9';
+  return `<g id="${id}">`+(light?`<path d="M200 ${200-len} L${200+w/2} ${200-len*.35} L200 218 L${200-w/2} ${200-len*.35}Z" fill="${c}"/>`
+   :`<rect x="${200-w/2}" y="${200-len}" width="${w}" height="${len+16}" rx="${w/4}" fill="${c}"/><rect x="${200-w/4}" y="${200-len+6}" width="${w/2}" height="${len*.62}" rx="${w/6}" fill="${lume}" stroke="#0003"/>`)+'</g>'};
+ const sc=light?'#b3374a':'#ff7a59';
+ $('dial').innerHTML=`<svg viewBox="0 0 400 400" aria-hidden="true"><defs><radialGradient id="f" cx=".4" cy=".32" r=".8"><stop offset="0" stop-color="${d==='diver'?'#14606a':d==='field'?'#3a3a34':'#fffaf0'}"/><stop offset="1" stop-color="${d==='diver'?'#07282e':d==='field'?'#181816':'#e8dccb'}"/></radialGradient><linearGradient id="m" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="${light?'#d9ae8e':'#8b9695'}"/><stop offset="1" stop-color="${light?'#f3d9c4':'#dfe6e5'}"/></linearGradient></defs>
+ <circle cx="200" cy="200" r="197" fill="url(#m)"/><circle cx="200" cy="200" r="187" fill="#0006"/>${g}${hand('hh',88,light?15:18)}${hand('mh',138,light?11:13)}
+ <g id="sh"><line x1="200" y1="236" x2="200" y2="52" stroke="${sc}" stroke-width="3"/><circle cx="200" cy="200" r="8" fill="${sc}"/></g><circle cx="200" cy="200" r="3" fill="#0008"/></svg>`;
+ document.documentElement.dataset.dial=d;
+ document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).backgroundColor;
+ $('dials').innerHTML=Object.entries(DIALS).map(([k,v])=>`<button type="button" data-k="${k}" aria-pressed="${k===d}">${v}</button>`).join('');
+}
+const setDial=k=>{S.dial=k;save();drawDial();tick()};
+$('dial').onclick=()=>{const k=Object.keys(DIALS);setDial(k[(k.indexOf(S.dial)+1)%k.length])};
+$('dials').onclick=e=>{const k=e.target.dataset.k;if(k)setDial(k)};
+
+/* ---------- час ---------- */
+let lastMin='';
+function tick(){
+ const n=new Date(),h=n.getHours(),m=n.getMinutes(),s=n.getSeconds();
+ const rot=(i,a)=>$(i).setAttribute('transform',`rotate(${a} 200 200)`);
+ rot('hh',(h%12)*30+m/2);rot('mh',m*6+s/10);rot('sh',s*6);$('dw').textContent=n.getDate();
+ const key=n.toDateString()+h+':'+m;
+ if(key!==lastMin){lastMin=key;
+  $('time').textContent=pad(h)+':'+pad(m);
+  $('date').textContent=n.toLocaleDateString('uk-UA',{weekday:'long',day:'numeric',month:'long'});
+  night(n);drawNext();drawWx();
+ }
+}
+let peek=0;
+function night(n=new Date()){
+ const c=pad(n.getHours())+':'+pad(n.getMinutes()),{n1:a,n2:b}=S;
+ const on=a<b?c>=a&&c<b:c>=a||c<b;
+ document.body.classList.toggle('night',S.dim&&on&&Date.now()>peek&&!$('dlg').open);
+}
+
+/* ---------- події ---------- */
+function occ(e,now){
+ const [y,mo,d]=e.d.split('-').map(Number),[h,mi]=(e.h||'23:59').split(':').map(Number);
+ const at=k=>e.r==='y'?new Date(y+k,mo-1,d,h,mi):new Date(y,mo-1,d+k*(e.r==='w'?7:1),h,mi);
+ const lim=now.getTime()-(e.h?15*6e4:0);
+ let k=0,t=at(0);
+ if(t.getTime()>=lim)return t;
+ if(!e.r)return null;
+ k=Math.max(0,Math.floor((lim-t)/864e5/(e.r==='y'?366:e.r==='w'?7:1))-1);
+ while((t=at(k)).getTime()<lim)k++;
+ return t;
+}
+const dayDiff=(t,n)=>Math.round((new Date(t.getFullYear(),t.getMonth(),t.getDate())-new Date(n.getFullYear(),n.getMonth(),n.getDate()))/864e5);
+function when(e,t,n){
+ const dd=dayDiff(t,n),mins=Math.round((t-n)/6e4);
+ if(e.h&&mins<=0)return'зараз';
+ if(e.h&&mins<60)return`за ${mins} хв`;
+ const day=dd===0?'сьогодні':dd===1?'завтра':dd<7?t.toLocaleDateString('uk-UA',{weekday:'long'}):t.toLocaleDateString('uk-UA',{day:'numeric',month:'short'});
+ return e.h?`${day}, ${e.h}`:day;
+}
+function drawNext(){
+ const n=new Date(),L=S.events.map(e=>({e,t:occ(e,n)})).filter(x=>x.t).sort((a,b)=>a.t-b.t).slice(0,innerHeight<innerWidth&&innerHeight<420?2:4);
+ $('next').innerHTML=L.length?L.map(({e,t})=>`<li class="${dayDiff(t,n)===0?'soon':''}"><b>${esc(e.t)}</b><span>${esc(when(e,t,n))}</span></li>`).join(''):'<li><span>Подій немає</span></li>';
+}
+let edit=null,gone=null;
+const REP={d:'щодня',w:'щотижня',y:'щороку'};
+function drawList(){
+ $('list').innerHTML=S.events.map((e,i)=>({e,i})).sort((a,b)=>(a.e.d+a.e.h).localeCompare(b.e.d+b.e.h)).map(({e,i})=>{
+  const past=!occ(e,new Date());
+  return`<li><div>${esc(e.t)}<small>${esc(e.d.split('-').reverse().join('.'))}${e.h?', '+esc(e.h):''}${e.r?', '+REP[e.r]:''}${past?', минула':''}</small></div><button type="button" data-e="${i}">Змінити</button><button type="button" data-x="${i}">Видалити</button></li>`}).join('');
+ $('undo').hidden=!gone;
+}
+const today=()=>{const n=new Date();return`${n.getFullYear()}-${pad(n.getMonth()+1)}-${pad(n.getDate())}`};
+function resetForm(){edit=null;$('evf').reset();$('ed').value=today();$('es').textContent='Додати';$('ec').hidden=true}
+$('evf').onsubmit=ev=>{ev.preventDefault();
+ const e={t:$('et').value.trim(),d:$('ed').value,h:$('eh').value,r:$('er').value};if(!e.t)return;
+ if(edit!==null)S.events[edit]=e;else S.events.push(e);
+ save();resetForm();drawList();drawNext()};
+$('ec').onclick=resetForm;
+$('undo').onclick=()=>{S.events.push(gone);gone=null;save();drawList();drawNext()};
+$('list').onclick=ev=>{const{e,x}=ev.target.dataset;
+ if(x!==undefined){gone=S.events.splice(+x,1)[0];save();resetForm();drawList();drawNext()}
+ if(e!==undefined){edit=+e;const v=S.events[edit];$('et').value=v.t;$('ed').value=v.d;$('eh').value=v.h;$('er').value=v.r;$('es').textContent='Зберегти';$('ec').hidden=false;$('et').focus()}};
+
+/* ---------- погода ---------- */
+const cloud='<path d="M16 46a10 10 0 0 1 1-20 15 15 0 0 1 29-2 11 11 0 0 1 2 22Z" fill="#e4ecec"/>';
+const sun=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#ffd166"/>`;
+const drops=(c,n)=>[20,32,44].slice(0,n).map(x=>`<path d="M${x} 50l-3 9" stroke="${c}" stroke-width="3.5" stroke-linecap="round"/>`).join('');
+function kind(c){
+ if(c===0)return['Ясно','sun'];if(c===1)return['Майже ясно','sun'];if(c===2)return['Мінлива хмарність','part'];if(c===3)return['Хмарно','cloud'];
+ if(c===45||c===48)return['Туман','fog'];if(c>=51&&c<=55)return['Мряка','rain'];if([56,57,66,67].includes(c))return['Крижаний дощ','rain'];
+ if(c>=61&&c<=65)return['Дощ','rain'];if(c>=71&&c<=77)return['Сніг','snow'];if(c>=80&&c<=82)return['Злива','rain'];if(c===85||c===86)return['Снігопад','snow'];
+ if(c>=95)return['Гроза','storm'];return['','cloud'];
+}
+function icon(k,day){
+ const orb=day?sun:(x,y,r)=>`<path d="M${x+r*.3} ${y-r}a${r} ${r} 0 1 0 ${r*.7} ${r*1.4}a${r*.85} ${r*.85} 0 0 1 ${-r*.7} ${-r*1.4}Z" fill="#f3e9c6"/>`;
+ const b={sun:orb(32,32,18),part:orb(42,20,12)+cloud,cloud,fog:cloud+'<path d="M14 53h36M20 60h24" stroke="#e4ecec" stroke-width="3" stroke-linecap="round"/>',rain:cloud+drops('#8fd0ff',3),
+  snow:cloud+[20,32,44].map(x=>`<circle cx="${x}" cy="55" r="3" fill="#fff"/>`).join(''),storm:cloud+'<path d="M34 44l-8 11h7l-3 8 10-12h-7l4-7Z" fill="#ffd166"/>'}[k];
+ return`<svg viewBox="0 0 64 64" aria-hidden="true">${b}</svg>`;
+}
+const deg=v=>{const r=Math.round(v)||0;return(r>0?'+':r<0?'−':'')+Math.abs(r)+'°'};
+let wxErr=false;
+function drawWx(){
+ const w=S.wx;
+ if(!S.city||!w){$('icon').innerHTML='';$('temp').textContent='';$('days').innerHTML='';
+  $('cond').innerHTML=S.city?(wxErr?'Немає зв’язку з погодою<small>Спробую ще раз за кілька хвилин</small>':'Завантажую погоду…'):'Вкажи місто в налаштуваннях<small>Торкнись годинника, тоді кнопка налаштувань</small>';return}
+ const c=w.current,k=kind(c.weather_code),old=Date.now()-w.at>36e5;
+ $('icon').innerHTML=icon(k[1],c.is_day);$('temp').textContent=deg(c.temperature_2m);
+ const a=new Date(w.at);
+ $('cond').innerHTML=`${k[0]}<small>${old?`Дані за ${pad(a.getDate())}.${pad(a.getMonth()+1)}, ${pad(a.getHours())}:${pad(a.getMinutes())}`:`Відчувається ${deg(c.apparent_temperature)}, вітер ${Math.round(c.wind_speed_10m)} м/с`}</small>`;
+ const D=w.daily,i0=D.time.indexOf(today());
+ $('days').innerHTML=i0<0?'':D.time.slice(i0,i0+3).map((d,j)=>{const i=i0+j,[y,m,dd]=d.split('-').map(Number),p=D.precipitation_probability_max[i];
+  return`<div><span>${j?new Date(y,m-1,dd).toLocaleDateString('uk-UA',{weekday:'short'}):'Сьогодні'}</span><br><b>${deg(D.temperature_2m_max[i])} / ${deg(D.temperature_2m_min[i])}</b><br><span>опади ${p==null?'?':Math.round(p)+'%'}</span></div>`}).join('');
+}
+async function getJ(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{signal:c.signal});if(!r.ok)throw 0;return await r.json()}finally{clearTimeout(t)}}
+async function loadWx(){
+ const C=S.city;if(!C)return;
+ try{const j=await getJ(`https://api.open-meteo.com/v1/forecast?latitude=${C.lat}&longitude=${C.lon}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&wind_speed_unit=ms&timezone=auto&forecast_days=5`);
+  if(C!==S.city)return;S.wx={current:j.current,daily:j.daily,at:Date.now()};wxErr=false;save();
+ }catch(e){wxErr=true}
+ drawWx();
+}
+let found=[];
+$('cf').onsubmit=async ev=>{ev.preventDefault();$('cmsg').textContent='Шукаю…';$('cities').innerHTML='';
+ try{const j=await getJ('https://geocoding-api.open-meteo.com/v1/search?count=6&language=uk&name='+encodeURIComponent($('city').value.trim()));
+  found=j.results||[];$('cmsg').textContent=found.length?'Вибери потрібне:':'Не знайшов. Спробуй іншу назву або латиницею.';
+  $('cities').innerHTML=found.map((r,i)=>`<li><button type="button" data-i="${i}">${esc([r.name,r.admin1,r.country].filter(Boolean).join(', '))}</button></li>`).join('');
+ }catch(e){$('cmsg').textContent='Немає зв’язку. Перевір інтернет і спробуй ще раз.'}};
+$('cities').onclick=ev=>{const r=found[ev.target.dataset.i];if(!r)return;
+ S.city={name:r.name,lat:+r.latitude,lon:+r.longitude};S.wx=null;save();$('cities').innerHTML='';$('city').value=r.name;$('cmsg').textContent='Обрано: '+r.name;drawWx();loadWx()};
+
+/* ---------- екран ---------- */
+let lock=null,idleT,nightT;
+async function awake(){
+ if(lock||document.visibilityState!=='visible')return;
+ try{lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null);$('wake').textContent='Екран не гаснутиме, поки сторінка відкрита.'}
+ catch(e){$('wake').textContent='Браузер не дозволив тримати екран увімкненим. Увімкни «Не вимикати екран» у параметрах розробника Android.'}
+}
+function touch(ev){const inP=ev&&ev.target.closest&&ev.target.closest('#panel');if(!inP)document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>document.body.classList.add('idle'),5000);peek=Date.now()+60000;night();clearTimeout(nightT);nightT=setTimeout(night,60100);awake()}
+addEventListener('pointerdown',touch);addEventListener('keydown',touch);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){awake();tick();if(!S.wx||Date.now()-S.wx.at>12e5)loadWx()}});
+$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else{await document.documentElement.requestFullscreen({navigationUI:'hide'});try{await screen.orientation.lock('landscape')}catch(e){}}}catch(e){}};
+$('open').onclick=()=>{resetForm();drawList();$('city').value=S.city?S.city.name:'';$('dimon').checked=S.dim;$('n1').value=S.n1;$('n2').value=S.n2;$('dlg').showModal();night()};
+$('close').onclick=()=>$('dlg').close();
+$('dlg').addEventListener('close',()=>night());
+for(const i of['dimon','n1','n2'])$(i).onchange=()=>{S.dim=$('dimon').checked;S.n1=$('n1').value||S.n1;S.n2=$('n2').value||S.n2;save()};
+addEventListener('resize',drawNext);
+
+/* ---------- адміністратор ---------- */
+const P=$('panel'),DK='rv-helper-key';let key='',D=null,err='',busy='',sure='',sureT,msg='',admin=null,code='',sig='',pushT=null,pushMsg='';
+try{key=localStorage.getItem(DK)||''}catch(e){}
+document.body.classList.add('adm');
+async function rv(m,p,b){const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+ try{const r=await fetch(p,{method:m,headers:{'X-RV':'1',...(key?{'X-Helper':key}:{}),...(b?{'Content-Type':'application/json'}:{})},body:b?JSON.stringify(b):undefined,signal:c.signal,cache:'no-store'});
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'Сервер відповів: '+r.status),{code:r.status});return j}finally{clearTimeout(t)}}
+const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));if(m<1)return'щойно';if(m<60)return m+' хв тому';const n=new Date(),d=new Date(t),q=dayDiff(d,n);const h=pad(d.getHours())+':'+pad(d.getMinutes());return q===0?'сьогодні, '+h:q===-1?'вчора, '+h:d.toLocaleDateString('uk-UA',{day:'numeric',month:'short'})};
+const left=t=>{const m=Math.round((t-Date.now())/6e4);return m<=0?'за кілька хвилин':m<60?`через ${m} хв`:`через ${Math.round(m/60)} год`};
+const VERB={create:'додано',update:'змінено',delete:'видалено',restore:'відновлено',join:'новий учасник',merge:'з’єднано',unmerge:'роз’єднано'};
+function card(p){
+ const ch=p.ch.map(c=>`<li><b>${c.k==='new'?'Додати':c.k==='del'?'Видалити':'Змінити'}: ${esc(c.name)}</b>${c.f.map(f=>`<br>${esc(f.l)}: ${c.k==='new'?esc(f.b):`<s>${esc(f.a||'порожньо')}</s> → ${esc(f.b||'порожньо')}`}`).join('')}${c.more&&c.more.length?`<br><small>${c.k==='edit'?'також: ':''}${esc(c.more.join(', '))}</small>`:''}</li>`).join('');
+ const b=(a,t,c)=>{const k=p.id+a;return`<button data-id="${esc(p.id)}" data-a="${a}" class="${sure===k?'sure':c||''}" ${busy?'disabled':''}>${sure===k?'Точно? Торкнись ще раз':t}</button>`};
+ return`<li class="pr"><header><b>${esc(p.who)}</b><span>${ago(p.at)}</span></header><p>${esc(p.sum)}</p><ul>${ch}</ul><small>${p.hold?'Затримано: без тебе не застосується':p.auto?'Застосується сама '+left(p.auto):'Чекає твого рішення'}</small><footer>${b('ok','Прийняти','main')}${b('no','Відхилити')}${p.auto||p.hold?b('hold',p.hold?'Зняти затримку':'Затримати'):''}</footer></li>`}
+function draw(){
+ let h='';
+ if(key){
+  if(!D)h=`<h1>Родинне дерево</h1><p>${err?esc(err):'З’єднуюся з сервером…'}</p>`;
+  else{const n=D.pending.length,noBk=!D.backup||Date.now()-D.backup>14*864e5;
+   h=`<h1>${n?`Чекають рішення: ${n}`:'Усе вирішено'}</h1>${err?`<p class="bad" role="alert">${esc(err)} Показую дані за ${ago(D.now)}.</p>`:''}${msg?`<p role="status">${esc(msg)}</p>`:''}
+   ${D.push?'':`<div class="row2"><button id="pushOn" class="main">Увімкнути сповіщення</button><span class="dim">${esc(pushMsg)}</span></div>`}
+   <ul>${D.pending.map(card).join('')}</ul><h2>Останні зміни</h2><ul id="rec">${D.recent.map(a=>`<li><span>${esc(a.who)}: ${VERB[a.act]||'змінено'}${a.label?' <b>'+esc(a.label)+'</b>':''}${a.f.length?' ('+esc(a.f.join(', '))+')':''}</span><time>${ago(a.at)}</time></li>`).join('')||'<li><span>Змін ще не було</span></li>'}</ul>
+   <h2>Сервер</h2><p>${esc(D.tree)}: людей ${D.people}, учасників ${D.users}. Версія ${esc(D.version)}${D.latest?', є новіша':''}.<br>${D.backupBad?'<span class="bad">Резервна копія пошкоджена, зроби нову.</span>':D.backup?`<span class="${noBk?'bad':''}">Резервна копія: ${ago(D.backup)}${noBk?', пора зробити нову':''}</span>`:'<span class="bad">Резервної копії ще не було</span>'}</p>`}
+ }else if(admin){
+  h=`<h1>Підключити телефон</h1>${code?`<p>Відкрий на телефоні цю ж сторінку й введи код. Діє 10 хвилин.</p><div id="code">${code.slice(0,4)} ${code.slice(4)}</div>`:'<p>Телефон зможе бачити запити й вирішувати їх, але не матиме твого входу адміністратора.</p>'}
+  <div class="row2"><button id="getCode" class="main">${code?'Новий код':'Отримати код'}</button></div>${err?`<p class="bad" role="alert">${esc(err)}</p>`:''}
+  <h2>Підключені телефони</h2><ul id="rec">${admin.map(d=>`<li><span>${esc(d.name)}, був на зв’язку ${ago(d.seen)}</span><button data-off="${esc(d.id)}">Відключити</button></li>`).join('')||'<li><span>Ще немає</span></li>'}</ul>`;
+ }else h=`<h1>Помічник адміністратора</h1><p>Відкрий цю сторінку на ноутбуці, де ти увійшов як адміністратор, і натисни «Отримати код». Тоді введи код тут.</p><form id="pair" class="row2"><input id="pc" inputmode="numeric" autocomplete="off" maxlength="9" aria-label="Код підключення" required><button class="main">Підключити</button></form>${err?`<p class="bad" role="alert">${esc(err)}</p>`:''}`;
+ if(h!==sig){const y=P.scrollTop,v=$('pc')&&$('pc').value;sig=h;P.innerHTML=h;P.scrollTop=y;if(v&&$('pc'))$('pc').value=v}
+}
+let loadT;
+async function load(){clearTimeout(loadT);
+ if(document.visibilityState==='visible'){
+  if(key){try{D=await rv('GET','/api/helper/data');err=''}catch(e){if(e.code===401){key='';D=null;try{localStorage.removeItem(DK)}catch(_){}err='Цей телефон відключено. Введи новий код.'}else err='Немає зв’язку із сервером.'}}
+  else if(admin||D===null){try{admin=await rv('GET','/api/helper/devices')}catch(e){admin=null}}
+  draw()}
+ loadT=setTimeout(load,15000)}
+P.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const{id,a,off}=b.dataset;
+ if(a){const p=D.pending.find(q=>q.id===id);if(!p||busy)return;
+  if(a!=='hold'&&sure!==id+a){sure=id+a;clearTimeout(sureT);sureT=setTimeout(()=>{sure='';draw()},4000);return draw()}
+  sure='';busy=id;draw();
+  try{const r=await rv('POST','/api/helper/decide',{id,act:a,hash:p.hash});msg=a==='ok'?'Прийнято, зміни вже в дереві.':a==='no'?'Відхилено, дерево не змінилося.':r.hold?'Затримано.':'Затримку знято.'}catch(e){msg=e.message}
+  busy='';await load();setTimeout(()=>{msg='';draw()},6000);return}
+ if(off){try{await rv('DELETE','/api/helper/device/'+off)}catch(e){err=e.message}return load()}
+ if(b.id==='getCode'){try{code=(await rv('POST','/api/helper/code',{})).code;err=''}catch(e){err=e.message}return draw()}
+ if(b.id==='pushOn'){b.disabled=true;try{
+   if(!('PushManager'in window)||!isSecureContext)throw new Error('Потрібна адреса https і браузер Chrome.');
+   if(await Notification.requestPermission()!=='granted')throw new Error('Сповіщення заборонені в Chrome для цього сайту.');
+   const reg=await navigator.serviceWorker.ready,k=(await rv('GET','/api/helper/pushkey')).key,raw=Uint8Array.from(atob(k.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+   const o=await reg.pushManager.getSubscription();if(o)await o.unsubscribe().catch(()=>{});
+   await rv('POST','/api/helper/push',{sub:(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw})).toJSON()});pushMsg=''}catch(e){pushMsg=e.message}
+  return load()}};
+P.onsubmit=async ev=>{ev.preventDefault();const v=$('pc').value;try{const r=await rv('POST','/api/helper/pair',{code:v,name:/Android/.test(navigator.userAgent)?'Android-телефон':'Телефон'});key=r.key;err='';try{localStorage.setItem(DK,key)}catch(e){}}catch(e){err=e.message}load()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+draw();load();
+
+save();drawDial();tick();touch();peek=0;night();loadWx();
+setInterval(tick,1000);setInterval(loadWx,12e5);setInterval(()=>{if(wxErr)loadWx()},18e4);
+}
+</script>
+</body>
+</html>
