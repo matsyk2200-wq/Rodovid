@@ -13,7 +13,7 @@ def r(a,b):
 if 'require("./helper.js")' not in s:
     r('function autoProps() {','''var helper = null;
 try {
-  helper = require("./helper.js")({ config: () => config, users: () => users, audit: () => audit, hist: () => hist, online: () => streams.size, DATA, readJSON, writeJSON, todayEvents: (d, c) => todayEvents(d, c), pushSubs: () => pushSubs, setPush: (v) => { pushSubs = v; savePush(); }, C, isSite, treeOf, treeName, touch, broadcast, record, changed, FIELD, log, send, readBody, throttled, failTry, saveConfig, propHours, pName, sendPush, pushTo, tgNotify, tgSend, tgCall, tgCfg, tgEsc, VERSION, latest: () => updateState.latest > VERSION ? updateState.latest : "" });
+  helper = require("./helper.js")({ config: () => config, users: () => users, audit: () => audit, hist: () => hist, online: () => streams.size, trash: () => trash, saveTrash, BLOBS, fullBackup: (f) => fullBackup(f), mailBackup: (f) => mailBackup(f), DATA, readJSON, writeJSON, todayEvents: (d, c) => todayEvents(d, c), pushSubs: () => pushSubs, setPush: (v) => { pushSubs = v; savePush(); }, C, isSite, treeOf, treeName, touch, broadcast, record, changed, FIELD, log, send, readBody, throttled, failTry, saveConfig, propHours, pName, sendPush, pushTo, tgNotify, tgSend, tgCall, tgCfg, tgEsc, VERSION, latest: () => updateState.latest > VERSION ? updateState.latest : "" });
 } catch (e) {
   log("\\u041F\\u043E\\u043C\\u0456\\u0447\\u043D\\u0438\\u043A: " + e.message);
 }

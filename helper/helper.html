@@ -27,10 +27,10 @@ body.nonet{--g1:#2b2e35;--g2:#474b55;--g3:#6b707b;--sheet:#1d1f25e6;--dock:#1517
 main{height:100%;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr) clamp(190px,27vw,380px);gap:clamp(14px,3vw,56px);align-items:center;
  padding:max(12px,env(safe-area-inset-top)) calc(70px + env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 #left{height:100%;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);align-items:center}
-#home{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,6vh,48px) 6px;max-width:760px;width:100%;justify-self:center}
+#home{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(12px,6vh,48px) 6px;max-width:760px;width:100%;justify-self:center}
 .sheet #home{display:none}
 #home button{border:0;background:none;padding:4px 0;display:grid;justify-items:center;gap:8px;font-size:clamp(14px,3.9vh,19px);line-height:1.15;touch-action:manipulation}
-#home span{position:relative;display:grid;place-items:center;width:clamp(58px,20vh,104px);aspect-ratio:1;border-radius:24%;background:#fff;box-shadow:0 4px 14px #0a0f4038;transition:transform .1s}
+#home span{position:relative;display:grid;place-items:center;width:clamp(56px,19vh,104px);aspect-ratio:1;border-radius:24%;background:#fff;box-shadow:0 4px 14px #0a0f4038;transition:transform .1s}
 #home button:active span{transform:scale(.93)}
 #home svg{width:62%}
 #home em{position:absolute;top:-7px;right:-7px;min-width:26px;height:26px;padding:0 7px;border-radius:13px;background:#d81f3f;color:#fff;font:700 15px/26px Roboto,sans-serif;text-align:center}
@@ -39,13 +39,18 @@ main{height:100%;display:grid;grid-template-rows:minmax(0,1fr);grid-template-col
 #date{font-size:clamp(16px,4.8vh,26px);margin-top:.25em}#date::first-letter{text-transform:uppercase}
 .wx{display:flex;align-items:center;gap:8px;font-size:clamp(14px,4vh,19px)}.wx>:empty{display:none}.wx svg{display:block;width:32px}#temp{font-size:1.4em}
 .info #cond small,.info #days{display:none}
-#next{list-style:none;margin:0;padding:0;font-size:clamp(14px,4vh,19px)}#next li:nth-child(n+2){display:none}#next li{display:flex;gap:8px}#next b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#next span{white-space:nowrap}
+#next{list-style:none;margin:0;padding:0;font-size:clamp(14px,4vh,19px)}#next li:nth-child(n+3){display:none}#next li{display:flex;gap:8px}#next b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#next span{white-space:nowrap}
 #pcline{font-size:clamp(14px,4vh,19px);font-variant-numeric:tabular-nums}
 #call{border:0;border-radius:12px;background:#fff;color:#1a1f55;font-weight:500;padding:10px 14px;min-height:44px;text-align:left}#call:empty{display:none}
 .dock{position:fixed;right:env(safe-area-inset-right);top:50%;transform:translateY(-50%);display:grid;background:var(--dock);border-radius:14px 0 0 14px;padding:6px 3px;z-index:1}
 .dock button{width:50px;height:50px;border:0;background:none;display:grid;place-items:center;border-radius:10px}.dock button:active{background:#fff3}
 .dock svg,.back svg{width:25px;height:25px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #shade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity 1.5s;z-index:2}.night #shade{opacity:.72}
+/* фоторамка */
+#frame{position:fixed;inset:0;z-index:2;background:#0b0f2a;display:none;border:0;padding:0;width:100%;height:100%}#frame.on{display:block}
+#frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity 1.2s}#frame img.on{opacity:1}
+#frame div{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:end;gap:20px;padding:44px 22px 16px;background:linear-gradient(#0000,#000c);text-align:left;font-size:clamp(17px,5vh,28px);line-height:1.25}
+#frame small{display:block;font-size:.75em;color:var(--dim)}#frame b{font-weight:400;font-size:1.7em;line-height:1;font-variant-numeric:tabular-nums}
 /* аркуш розділу */
 #panel{display:none;height:100%;background:var(--sheet);border-radius:18px;padding:12px 16px 16px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
 .sheet #panel{display:block}
@@ -64,6 +69,9 @@ main{height:100%;display:grid;grid-template-rows:minmax(0,1fr);grid-template-col
 .pr footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #rec li{display:flex;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
 #rec span{flex:1;overflow-wrap:anywhere}#rec time{color:var(--dim);font-size:14px;white-space:nowrap}
+#panel select{height:52px;padding:0 10px;border:1px solid #fff;border-radius:12px;background:#1b2160;font-size:16px;max-width:100%}
+#panel #ans{width:min(100%,280px);font-size:18px;letter-spacing:0}
+#rec button{min-height:40px;padding:0 12px;font-size:14px;margin-top:4px}
 #panel input{height:52px;width:12ch;padding:0 12px;border:1px solid #fff;border-radius:12px;background:#0003;font-size:24px;letter-spacing:.08em;font-variant-numeric:tabular-nums;user-select:text}
 #qr svg{display:block;width:min(260px,70vw);border-radius:12px}
 #code{font-size:44px;font-variant-numeric:tabular-nums;letter-spacing:.06em;user-select:text}
@@ -81,7 +89,7 @@ main{height:100%;display:grid;grid-template-rows:minmax(0,1fr);grid-template-col
 @media (orientation:portrait){
  main{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:16px;padding:max(20px,env(safe-area-inset-top)) 16px calc(76px + env(safe-area-inset-bottom))}
  .info{order:-1}#time{font-size:clamp(64px,23vw,130px)}
- #home{gap:26px 4px}#home span{width:clamp(56px,17vw,100px)}#home button{font-size:14px}
+ #home{grid-template-columns:repeat(4,minmax(0,1fr));gap:18px 4px}#home span{width:clamp(56px,17vw,100px)}#home button{font-size:14px}
  .dock{top:auto;right:0;left:0;bottom:0;transform:none;grid-auto-flow:column;justify-content:space-evenly;border-radius:16px 16px 0 0;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
 }
 dialog{width:min(640px,100vw);max-width:none;height:100%;max-height:none;margin:0 0 0 auto;border:0;padding:16px 20px 32px;background:#1b2160;color:#fff;overflow-y:auto;user-select:text}
@@ -113,6 +121,7 @@ dialog button.main,dialog button[aria-pressed=true]{background:#fff;color:#1a1f5
   <button id="call"></button>
  </section>
 </main>
+<button id="frame" aria-label="Закрити фоторамку"><img alt=""><img alt=""><div><span id="fcap"></span><b id="ftime"></b></div></button>
 <div id="shade"></div>
 <div class="dock">
  <button id="goHome" aria-label="Головний екран"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4Z"/></svg></button>
@@ -143,6 +152,8 @@ dialog button.main,dialog button[aria-pressed=true]{background:#fff;color:#1a1f5
  <h3>Екран</h3>
  <label class="check"><input type="checkbox" id="dimon"> Притемнювати вночі</label>
  <div class="row"><label>Від<input type="time" id="n1"></label><label>До<input type="time" id="n2"></label></div>
+ <label class="check"><input type="checkbox" id="sndon"> Звук на нові запити та коли сервер мовчить (уночі без звуку)</label>
+ <label class="check"><input type="checkbox" id="frmon"> Фоторамка, коли телефона не торкаються 2 хвилини</label>
  <p class="note" id="wake"></p>
  <p class="note">Прогноз: <a href="https://open-meteo.com/">Open-Meteo</a>. Події зберігаються лише на цьому телефоні.</p>
 </dialog>
@@ -152,7 +163,7 @@ dialog button.main,dialog button[aria-pressed=true]{background:#fff;color:#1a1f5
 const $=i=>document.getElementById(i), KEY='rv-helper-view';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const pad=n=>String(n).padStart(2,'0');
-let S={dial:'diver',city:null,events:[],dim:true,n1:'22:00',n2:'07:00',wx:null}, canSave=true;
+let S={snd:true,frm:true,dial:'diver',city:null,events:[],dim:true,n1:'22:00',n2:'07:00',wx:null}, canSave=true;
 try{S={...S,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){canSave=false}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));canSave=true}catch(e){canSave=false}$('warn').hidden=canSave};
 
@@ -177,7 +188,7 @@ function tick(){
   night(n);drawNext();drawWx();
  }
 }
-let peek=0;
+let peek=0,D=null;
 function night(n=new Date()){
  const c=pad(n.getHours())+':'+pad(n.getMinutes()),{n1:a,n2:b}=S;
  const on=a<b?c>=a&&c<b:c>=a||c<b;
@@ -204,9 +215,11 @@ function when(e,t,n){
  const day=dd===0?'сьогодні':dd===1?'завтра':dd<7?t.toLocaleDateString('uk-UA',{weekday:'long'}):t.toLocaleDateString('uk-UA',{day:'numeric',month:'short'});
  return e.h?`${day}, ${e.h}`:day;
 }
+const dayName=n=>{const d=new Date(),t=new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);return n===0?'Сьогодні':n===1?'Завтра':n<7?t.toLocaleDateString('uk-UA',{weekday:'long'}).replace(/^./,c=>c.toUpperCase()):t.toLocaleDateString('uk-UA',{day:'numeric',month:'long'})};
 function drawNext(){
- const n=new Date(),L=S.events.map(e=>({e,t:occ(e,n)})).filter(x=>x.t).sort((a,b)=>a.t-b.t).slice(0,innerHeight<innerWidth&&innerHeight<420?2:4);
- $('next').innerHTML=L.length?L.map(({e,t})=>`<li class="${dayDiff(t,n)===0?'soon':''}"><b>${esc(e.t)}</b><span>${esc(when(e,t,n))}</span></li>`).join(''):'<li><span>Подій немає</span></li>';
+ const n=new Date(),L=S.events.map(e=>({e,t:occ(e,n)})).filter(x=>x.t&&x.t-n<7*864e5).sort((a,b)=>a.t-b.t).slice(0,2).map(({e,t})=>`<li><b>${esc(e.t)}</b><span>${esc(when(e,t,n))}</span></li>`);
+ const F=(D&&D.days||[]).filter(d=>d.in<7).map(d=>`<li class="kin">${dayName(d.in)}: ${esc(d.t)}</li>`);
+ $('next').innerHTML=[...F.slice(0,L.length?1:2),...L].slice(0,2).join('');
 }
 let edit=null,gone=null;
 const REP={d:'щодня',w:'щотижня',y:'щороку'};
@@ -286,16 +299,16 @@ function touch(ev){const inP=ev&&ev.target.closest&&ev.target.closest('#panel');
 addEventListener('pointerdown',touch);addEventListener('keydown',touch);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){awake();tick();if(!S.wx||Date.now()-S.wx.at>12e5)loadWx()}});
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else{await document.documentElement.requestFullscreen({navigationUI:'hide'});try{await screen.orientation.lock('landscape')}catch(e){}}}catch(e){}};
-$('open').onclick=()=>{resetForm();drawList();$('city').value=S.city?S.city.name:'';$('dimon').checked=S.dim;$('n1').value=S.n1;$('n2').value=S.n2;$('dlg').showModal();night()};
+$('open').onclick=()=>{resetForm();drawList();$('city').value=S.city?S.city.name:'';$('dimon').checked=S.dim;$('sndon').checked=S.snd;$('frmon').checked=S.frm;$('n1').value=S.n1;$('n2').value=S.n2;$('dlg').showModal();night()};
 $('close').onclick=()=>$('dlg').close();
 $('dlg').addEventListener('close',()=>{night();draw()});
-for(const i of['dimon','n1','n2'])$(i).onchange=()=>{S.dim=$('dimon').checked;S.n1=$('n1').value||S.n1;S.n2=$('n2').value||S.n2;save()};
+for(const i of['dimon','n1','n2','sndon','frmon'])$(i).onchange=()=>{S.dim=$('dimon').checked;if(S.snd!==$('sndon').checked){S.snd=$('sndon').checked;if(S.snd)beep('req',true)}S.frm=$('frmon').checked;S.n1=$('n1').value||S.n1;S.n2=$('n2').value||S.n2;save()};
 addEventListener('resize',drawNext);
 
 /* ---------- адміністратор ---------- */
-const P=$('panel'),DK='rv-helper-key';let key='',D=null,err='',busy='',sure='',sureT,msg='',admin=null,code='',qr='',base=location.origin,sig='',pushT=null,pushMsg='',skip=0,skipDay='',pick={},wk=null,okAt=0,fails=0,noNet=false,wasDown=0;const OK='rv-helper-ok';
+const P=$('panel'),DK='rv-helper-key';let key='',err='',busy='',sure='',sureT,msg='',admin=null,code='',qr='',base=location.origin,sig='',pushT=null,pushMsg='',skip=0,skipDay='',pick={},ans={k:'',v:''},wk=null,okAt=0,fails=0,noNet=false,wasDown=0;const OK='rv-helper-ok';
 try{key=localStorage.getItem(DK)||'';okAt=+localStorage.getItem(OK)||0}catch(e){}
-async function rv(m,p,b){const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+async function rv(m,p,b,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms||20000);
  try{const r=await fetch(p,{method:m,headers:{'X-RV':'1',...(key?{'X-Helper':key}:{}),...(b?{'Content-Type':'application/json'}:{})},body:b?JSON.stringify(b):undefined,signal:c.signal,cache:'no-store'});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'Сервер відповів: '+r.status),{code:r.status});return j}finally{clearTimeout(t)}}
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));if(m<1)return'щойно';if(m<60)return m+' хв тому';const n=new Date(),d=new Date(t),q=dayDiff(d,n);const h=pad(d.getHours())+':'+pad(d.getMinutes());return q===0?'сьогодні, '+h:q===-1?'вчора, '+h:d.toLocaleDateString('uk-UA',{day:'numeric',month:'short'})};
@@ -324,12 +337,13 @@ function draw(){
    if(tab){const top=t=>`<div class="top"><button class="back" id="back" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><h1>${t}</h1></div>${err?`<p class="bad" role="alert">${esc(err)} Показую дані за ${ago(D.now)}.</p>`:''}${msg?`<p role="status">${esc(msg)}</p>`:''}`;
     h=top(tab==='req'?(n?`Чекають рішення: ${n}`:'Усе вирішено'):TABS[tab][1])+({
     req:()=>`<ul>${D.pending.map(card).join('')}</ul>${n?'':'<p>Нових пропозицій від рідних немає.</p>'}`,
-    rec:()=>`<p class="dim">За останні 7 днів</p><ul id="rec">${D.recent.map(a=>`<li><span>${esc(a.who)}: ${VERB[a.act]||'змінено'}${a.label?' <b>'+esc(a.label)+'</b>':''}${a.f.length?' ('+esc(a.f.join(', '))+')':''}</span><time>${ago(a.at)}</time></li>`).join('')||'<li><span>Змін не було</span></li>'}</ul>`,
+    rec:()=>`<p class="dim">За останні 7 днів</p><ul id="rec">${D.recent.map(a=>`<li><span>${esc(a.who)}: ${VERB[a.act]||'змінено'}${a.label?' <b>'+esc(a.label)+'</b>':''}${a.f.length?' ('+esc(a.f.join(', '))+')':''}</span><time>${ago(a.at)}</time>${a.undo?`<button data-un="${esc(a.id)}" data-at="${a.at}" class="${sure==='u'+a.at?'sure':''}" ${busy?'disabled':''}>${sure==='u'+a.at?'Точно повернути?':a.act==='delete'?'Відновити':'Повернути як було'}</button>`:''}</li>`).join('')||'<li><span>Змін не було</span></li>'}</ul>`,
+    kin:()=>`<p class="dim">Спершу ті, хто не заходив найдовше</p><ul id="rec">${D.kin.map(k=>`<li><span>${esc(k.n)}</span><time class="${!k.l||Date.now()-k.l>30*864e5?'bad':''}">${k.l?ago(k.l):'ще не заходив(ла)'}</time></li>`).join('')||'<li><span>Рідні ще не зареєструвалися</span></li>'}</ul>`,
     pc:()=>health(D.pc),
-    hint:()=>D.hint?`<p class="big">${esc(D.hint.name)}: немає ${esc(D.hint.miss.join(', '))}</p><p>${D.hint.ask.length?'Спитай: '+D.hint.ask.map(q=>esc(q.n)+(q.r?` (${esc(q.r)})`:'')).join(', '):'Серед рідних у дереві спитати вже нікого, спробуй архіви'}</p><div class="row2"><button id="skip">Інша підказка</button><span class="dim">карток із прогалинами: ${D.hint.left}</span></div>`:'<p>Усі картки заповнені.</p>',
+    hint:()=>D.hint?`<p class="big">${esc(D.hint.name)}: немає ${esc(D.hint.miss.join(', '))}</p><p>${D.hint.ask.length?'Спитай: '+D.hint.ask.map(q=>esc(q.n)+(q.r?` (${esc(q.r)})`:'')).join(', '):'Серед рідних у дереві спитати вже нікого, спробуй архіви'}</p>${D.hint.can.length?`<form id="fill" class="row2">${D.hint.can.length>1?`<select id="ansk" aria-label="Що вписати">${D.hint.can.map(c=>`<option value="${c.k}" ${ans.k===c.k?'selected':''}>${esc(c.l)}</option>`).join('')}</select>`:''}<input id="ans" autocomplete="off" maxlength="120" aria-label="Відповідь" placeholder="${(ans.k||D.hint.can[0].k)==='birth'?'12.03.1956 або 1956':esc(D.hint.can.find(c=>c.k===ans.k)?.l||D.hint.can[0].l)}"><button class="${sure==='fill'?'sure':'main'}" ${busy?'disabled':''}>${sure==='fill'?'Точно записати?':'Записати'}</button></form>`:''}<div class="row2"><button id="skip">Інша підказка</button><span class="dim">карток із прогалинами: ${D.hint.left}</span></div>`:'<p>Усі картки заповнені.</p>',
     wx:()=>`<div class="now">${$('icon').innerHTML}<b>${$('temp').textContent}</b><div>${$('cond').innerHTML}</div></div><div class="fc">${$('days').innerHTML}</div><div class="row2"><button id="set1">${S.city?esc(S.city.name)+', змінити':'Вказати місто'}</button></div>`,
-    ev:()=>{const w=new Date(),L=S.events.map(e=>({e,t:occ(e,w)})).filter(q=>q.t).sort((a,b)=>a.t-b.t);return`<ul id="rec">${L.map(({e,t})=>`<li><span>${esc(e.t)}</span><time>${esc(when(e,t,w))}</time></li>`).join('')||'<li><span>Подій немає</span></li>'}</ul><div class="row2"><button id="set2" class="main">Додати або змінити</button></div>`},
-    tree:()=>`<p class="big">${esc(D.tree)}: людей ${D.people}</p><p>Учасників: ${D.users}. Версія ${esc(D.version)}${D.latest?', є новіша':''}.</p><p>${D.backupBad?'<span class="bad">Резервна копія пошкоджена, зроби нову.</span>':D.backup?`<span class="${noBk?'bad':''}">Остання копія: ${ago(D.backup)}${noBk?', пора зробити нову':''}</span>`:'<span class="bad">Резервної копії ще не було</span>'}</p>`,
+    ev:()=>{const w=new Date(),L=S.events.map(e=>({e,t:occ(e,w)})).filter(q=>q.t).sort((a,b)=>a.t-b.t);return`<ul id="rec">${(D.days||[]).map(d=>`<li><span>${esc(d.t)}</span><time>${dayName(d.in).toLowerCase()}</time></li>`).join('')}${L.map(({e,t})=>`<li><span>${esc(e.t)}</span><time>${esc(when(e,t,w))}</time></li>`).join('')||(D.days.length?'':'<li><span>Подій немає</span></li>')}</ul><div class="row2"><button id="set2" class="main">Додати або змінити</button></div>`},
+    tree:()=>`<p class="big">${esc(D.tree)}: людей ${D.people}</p><p>Учасників: ${D.users}. Версія ${esc(D.version)}${D.latest?', є новіша':''}.</p><p>${D.backupBad?'<span class="bad">Резервна копія пошкоджена, зроби нову.</span>':D.backup?`<span class="${noBk?'bad':''}">Остання копія: ${ago(D.backup)}${noBk?', пора зробити нову':''}</span>`:'<span class="bad">Резервної копії ще не було</span>'}</p><div class="row2"><button id="copy" class="main" ${busy?'disabled':''}>${busy==='copy'?'Роблю копію…':'Зробити копію зараз'}</button></div>`,
     push:()=>D.push?'<p>Сповіщення на цьому телефоні ввімкнені. Вони приходять, навіть коли екран помічника закрито.</p>':`<p>Телефон повідомлятиме про нові пропозиції, правки, видалення й реєстрації.</p><div class="row2"><button id="pushOn" class="main">Увімкнути сповіщення</button><span class="dim">${esc(pushMsg)}</span></div>`
     })[tab]()}}
  }else if(admin){
@@ -338,7 +352,7 @@ function draw(){
   ${wk?`<h2>Тижневий підсумок у Telegram</h2><p>${!wk.bot?'Спершу підключи Telegram-бота в «Адмініструванні».':wk.on?`Щонеділі о 18:00 його отримають усі, хто підключив бота: ${wk.n}.`:'Вимкнено.'}</p>${wk.bot?`<div class="row2"><button id="wkOn">${wk.on?'Вимкнути':'Увімкнути'}</button>${wk.me?`<button id="wkTest">Надіслати пробу лише мені</button>`:''}<span class="dim">${esc(msg)}</span></div>`:''}`:''}<h2>Підключені телефони</h2><ul id="rec">${admin.map(d=>`<li><span>${esc(d.name)}, був на зв’язку ${ago(d.seen)}</span><button data-off="${esc(d.id)}">Відключити</button></li>`).join('')||'<li><span>Ще немає</span></li>'}</ul>`;
  }else h=`<h1>Помічник адміністратора</h1><p>Відкрий цю сторінку на ноутбуці, де ти увійшов як адміністратор, і натисни «Отримати код». Тоді введи код тут.</p><form id="pair" class="row2"><input id="pc" inputmode="numeric" autocomplete="off" maxlength="9" aria-label="Код підключення" required><button class="main">Підключити</button></form>${err?`<p class="bad" role="alert">${esc(err)}</p>`:''}`;
  document.body.classList.toggle('sheet',!!h);homeScreen();
- if(h!==sig){const y=P.scrollTop,v=$('pc')&&$('pc').value;sig=h;P.innerHTML=h;P.scrollTop=y;if(v&&$('pc'))$('pc').value=v}
+ if(h!==sig){const y=P.scrollTop,v=$('pc')&&$('pc').value,av=$('ans')&&$('ans').value,af=document.activeElement&&document.activeElement.id==='ans';sig=h;P.innerHTML=h;P.scrollTop=y;if(v&&$('pc'))$('pc').value=v;if(av&&$('ans')){$('ans').value=av;if(af)$('ans').focus()}}
 }
 async function makeQr(){
  qr='';const u=await rv('GET','/api/public-url').catch(()=>({}));base=u.url||location.origin;if(!base.startsWith('https://'))return;
@@ -349,9 +363,10 @@ async function makeQr(){
  qr=`<svg viewBox="0 0 ${n+6} ${n+6}" role="img" aria-label="QR-код для телефона"><path fill="#fff" d="M0 0h${n+6}v${n+6}H0z"/><path fill="#111" d="${d}" shape-rendering="crispEdges"/></svg>`}
 async function pair(v){try{const r=await rv('POST','/api/helper/pair',{code:v,name:/Android/.test(navigator.userAgent)?'Android-телефон':'Телефон'});key=r.key;err='';try{localStorage.setItem(DK,key)}catch(e){}}catch(e){err=e.message}}
 const TABS={req:['#e5484d','Запити','<path d="M5 5h14v10h-7l-5 4v-4H5Z"/><path d="M9 10l2 2 4-4"/>'],rec:['#2b7fe0','Зміни','<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>'],pc:['#12a5c4','Стан ПК','<path d="M3 5h18v11H3ZM9 20h6M12 16v4M7 11h2l2-3 2 5 1-2h3"/>'],hint:['#d98a00','Підказка','<path d="M9 18h6M10 21h4M8 14a6 6 0 1 1 8 0c-1 1-1 2-1 2H9s0-1-1-2Z"/>'],
-wx:['#3a9bea','Погода','<circle cx="9" cy="9" r="3.500"/><path d="M9 2.500v1M2.500 9h1M4.500 4.500l.7.7M13.500 4.500l-.7.7M9 20a4 4 0 0 1 .5-7.900A5 5 0 0 1 19 14a3 3 0 0 1-.5 6Z"/>'],ev:['#7a45d6','Події','<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8 14h3"/>'],tree:['#1f9d5b','Дерево','<path d="M12 21v-9M12 16l-4-3M12 14l4-3"/><circle cx="12" cy="6" r="3.500"/><circle cx="6" cy="11" r="2.500"/><circle cx="18" cy="9.500" r="2.500"/>'],push:['#e0567f','Сповіщення','<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4ZM10 21h4"/>']};
+kin:['#0f9fb0','Рідні','<circle cx="9" cy="8" r="3.500"/><path d="M2.500 20a6.500 6.500 0 0 1 13 0M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500a6 6 0 0 1 3.500 5.500"/>'],
+wx:['#3a9bea','Погода','<circle cx="9" cy="9" r="3.500"/><path d="M9 2.500v1M2.500 9h1M4.500 4.500l.7.7M13.500 4.500l-.7.7M9 20a4 4 0 0 1 .5-7.900A5 5 0 0 1 19 14a3 3 0 0 1-.5 6Z"/>'],ev:['#7a45d6','Події','<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4M8 14h3"/>'],tree:['#1f9d5b','Дерево','<path d="M12 21v-9M12 16l-4-3M12 14l4-3"/><circle cx="12" cy="6" r="3.500"/><circle cx="6" cy="11" r="2.500"/><circle cx="18" cy="9.500" r="2.500"/>'],photo:['#c2408f','Фото','<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.500" cy="9.500" r="1.500"/><path d="M4 18l5-5 3 3 4-5 5 6"/>'],push:['#e0567f','Сповіщення','<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4ZM10 21h4"/>']};
 let tab='',tabT,seen=new Set(),hs='';
-function go(t){tab=t;clearTimeout(tabT);if(t)tabT=setTimeout(()=>go(''),18e4);P.scrollTop=0;draw()}
+function go(t){if(t!==tab)msg='';tab=t;clearTimeout(tabT);if(t)tabT=setTimeout(()=>go(''),18e4);P.scrollTop=0;draw()}
 function homeScreen(){
  const q=D&&D.pc,bk=D&&(D.backupBad||!D.backup||Date.now()-D.backup>14*864e5),B=D?{req:D.pending.length||'',rec:D.recent.filter(a=>!a.own&&Date.now()-a.at<864e5).length||'',pc:q&&q.warn.length?'!':'',tree:bk?'!':'',push:D.push?'':'!'}:{};
  const h=Object.entries(TABS).map(([k,[c,n,i]])=>`<button data-tab="${k}"><span><svg viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${i}</svg>${B[k]?`<em>${B[k]}</em>`:''}</span>${n}</button>`).join('');
@@ -359,7 +374,7 @@ function homeScreen(){
  const ok=key&&D&&fails<2;$('pcline').textContent=ok&&q?`ПК ${q.cpu===null?'…':q.cpu+'%'}, пам’ять ${pct(q.mem.used/q.mem.all)}%`+(q.bat&&!q.bat.ac?`, батарея ${q.bat.pct}%`:''):'';
  $('call').textContent=!ok?'':msg&&!tab?msg:q&&q.warn.length&&tab!=='pc'?'Увага: '+q.warn[0]:D.pending.length&&tab!=='req'?`Чекають рішення: ${D.pending.length}`:'';
  $('call').dataset.tab=q&&q.warn.length&&tab!=='pc'?'pc':'req'}
-$('home').onclick=ev=>{const b=ev.target.closest('button');if(b&&key&&D)go(b.dataset.tab)};
+$('home').onclick=ev=>{const b=ev.target.closest('button');if(!b||!key||!D)return;if(b.dataset.tab==='photo')return frame(true);go(b.dataset.tab)};
 $('call').onclick=()=>go($('call').dataset.tab);$('goHome').onclick=()=>go('');$('again').onclick=()=>{load();loadWx()};
 P.addEventListener('pointerdown',()=>{if(tab){clearTimeout(tabT);tabT=setTimeout(()=>go(''),18e4)}});
 {const L=(a,b,n,c,w)=>Array.from({length:n},(_,i)=>{const t=i/(n-1),p=a.map((v,k)=>(v+(b[k]-v)*t).toFixed(0));return`<path d="M${p[0]} ${p[1]}C${p[2]} ${p[3]} ${p[4]} ${p[5]} ${p[6]} ${p[7]}" stroke="${c}" stroke-width="${w}" fill="none"/>`}).join('');
@@ -370,20 +385,42 @@ async function live(){if(waitOn)return;waitOn=true;
  while(key){if(document.visibilityState!=='visible'||!D||fails){await new Promise(ok=>setTimeout(ok,3000));continue}
   try{const r=await rv('GET','/api/helper/wait?rev='+D.rev);if(D&&r.rev!==D.rev)await load()}catch(e){await new Promise(ok=>setTimeout(ok,5000))}}
  waitOn=false}
+let ac=null;addEventListener('pointerdown',()=>{try{ac=ac||new AudioContext();ac.resume()}catch(e){}});
+function quietNow(){const n=new Date(),c=pad(n.getHours())+':'+pad(n.getMinutes()),{n1:a,n2:b}=S;return a<b?c>=a&&c<b:c>=a||c<b}
+function beep(k,force){if(!force&&(!S.snd||quietNow()))return;try{ac=ac||new AudioContext();(k==='down'?[[440,0],[330,.28],[440,.56],[330,.84]]:[[660,0],[880,.16]]).forEach(([f,t])=>{const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.frequency.value=f;o.connect(g).connect(ac.destination);g.gain.setValueAtTime(.0001,s);g.gain.exponentialRampToValueAtTime(k==='down'?.4:.18,s+.03);g.gain.exponentialRampToValueAtTime(.0001,s+.26);o.start(s);o.stop(s+.3)})}catch(e){}}
+let downBeep=0,downN=0;
+let fr=false,frL=[],frI=0,frT,frU=[],idleAt=Date.now(),frK=0;addEventListener('pointerdown',()=>{idleAt=Date.now()});
+async function frame(on){
+ clearTimeout(frT);if(!on){fr=false;$('frame').classList.remove('on');return}
+ if(!key||!D||fails)return;
+ try{if(!frL.length||Date.now()-frK>36e5){frL=(await rv('GET','/api/helper/photos')).sort(()=>Math.random()-.5);frK=Date.now();frI=0}}catch(e){return}
+ if(!frL.length){idleAt=Date.now();msg='Фото в дереві ще немає.';draw();setTimeout(()=>{msg='';draw()},5000);return}
+ fr=true;$('ftime').textContent=$('time').textContent;$('frame').classList.add('on');nextPhoto(0)}
+async function nextPhoto(bad){
+ clearTimeout(frT);if(!fr)return;const q=frL[frI++%frL.length];
+ try{const s=await fetch('/api/helper/photo/'+q.id,{headers:{'X-Helper':key}});if(!s.ok)throw 0;const u=URL.createObjectURL(await s.blob()),[a,b]=$('frame').querySelectorAll('img'),n=a.classList.contains('on')?b:a;n.src=u;await n.decode();if(!fr)return URL.revokeObjectURL(u);
+  a.classList.toggle('on',n===a);b.classList.toggle('on',n===b);$('fcap').innerHTML=esc(q.n)+(q.t?`<small>${esc(q.t)}</small>`:'');frU.push(u);if(frU.length>2)URL.revokeObjectURL(frU.shift())}
+ catch(e){if(bad>4)return frame(false);frT=setTimeout(()=>nextPhoto(bad+1),500);return}
+ frT=setTimeout(()=>nextPhoto(0),20000)}
+$('frame').onclick=()=>{idleAt=Date.now();frame(false)};
+setInterval(()=>{if(fr)$('ftime').textContent=$('time').textContent;if(!fr&&S.frm&&key&&D&&!fails&&!tab&&!$('dlg').open&&!D.pending.length&&!D.pc.warn.length&&document.visibilityState==='visible'&&Date.now()-idleAt>12e4)frame(true)},5000);
 let loadT;
 async function load(){clearTimeout(loadT);
  if(document.visibilityState==='visible'){
   if(key){try{const dk=new Date().toDateString();if(dk!==skipDay){skipDay=dk;skip=0}
-   const t0=performance.now();D=await rv('GET','/api/helper/data?skip='+skip);newVersion();live();ping=Math.round(performance.now()-t0);err='';if(fails>1){msg='Сервер знову на зв’язку. Мовчав '+span(Date.now()-okAt)+'.';setTimeout(()=>{msg='';draw()},6e4)}fails=0;okAt=Date.now();{const fresh=D.pending.filter(p=>!seen.has(p.id));D.pending.forEach(p=>seen.add(p.id));if(fresh.length&&!tab){tab='req';clearTimeout(tabT);tabT=setTimeout(()=>go(''),18e4)}}try{localStorage.setItem(OK,okAt)}catch(e){}}catch(e){if(e.code===401){key='';D=null;try{localStorage.removeItem(DK)}catch(_){}err='Цей телефон відключено. Введи новий код.'}else{err='Немає зв’язку із сервером.';fails++;if(fails>1)noNet=!navigator.onLine||!await fetch('https://api.open-meteo.com/v1/forecast?latitude=50&longitude=30&current=is_day',{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined}).then(()=>true,()=>false)}}}
+   const t0=performance.now();D=await rv('GET','/api/helper/data?skip='+skip);newVersion();live();ping=Math.round(performance.now()-t0);err='';if(fails>1){msg='Сервер знову на зв’язку. Мовчав '+span(Date.now()-okAt)+'.';setTimeout(()=>{msg='';draw()},6e4)}fails=0;downBeep=0;downN=0;okAt=Date.now();{const fresh=D.pending.filter(p=>!seen.has(p.id));D.pending.forEach(p=>seen.add(p.id));if(fresh.length)beep('req');if(fresh.length&&fr)frame(false);if(fresh.length&&!tab){tab='req';clearTimeout(tabT);tabT=setTimeout(()=>go(''),18e4)}}try{localStorage.setItem(OK,okAt)}catch(e){}}catch(e){if(e.code===401){key='';D=null;try{localStorage.removeItem(DK)}catch(_){}err='Цей телефон відключено. Введи новий код.'}else{err='Немає зв’язку із сервером.';fails++;if(fails>1)noNet=!navigator.onLine||!await fetch('https://api.open-meteo.com/v1/forecast?latitude=50&longitude=30&current=is_day',{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined}).then(()=>true,()=>false);if(fails>1&&fr)frame(false);if(fails>1&&!noNet&&downN<4&&Date.now()-downBeep>3e5){downBeep=Date.now();downN++;beep('down')}}}}
   else if(admin||D===null){try{admin=await rv('GET','/api/helper/devices');wk=await rv('GET','/api/helper/weekly').catch(()=>null)}catch(e){admin=null}}
-  draw()}
+  draw();drawNext()}
  loadT=setTimeout(load,fails===1?5000:15000)}
 P.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const{id,a,off,ck,cv}=b.dataset;
  if(ck){(pick[id]=pick[id]||{})[ck]=cv;return draw()}
+ if(b.dataset.un){const k='u'+b.dataset.at;if(sure!==k){sure=k;clearTimeout(sureT);sureT=setTimeout(()=>{sure='';draw()},4000);return draw()}
+  sure='';return act('undo','/api/helper/undo',{id:b.dataset.un,at:+b.dataset.at},'Повернуто як було.')}
+ if(b.id==='copy')return act('copy','/api/helper/backup',{},'');
  if(b.id==='back')return go('');
  if(b.id==='set1'||b.id==='set2')return $('open').click();
  if(b.id==='retry'){b.disabled=true;return load()}
- if(b.id==='skip'){skip++;return load()}
+ if(b.id==='skip'){skip++;ans={k:'',v:''};if($('ans'))$('ans').value='';return load()}
  if(b.id==='wkOn'||b.id==='wkTest'){b.disabled=true;try{wk=await rv('POST','/api/helper/weekly',b.id==='wkOn'?{on:!wk.on}:{test:true});msg=b.id==='wkTest'?'Надіслано в Telegram.':''}catch(e){msg=e.message}return draw()}
  if(a){const p=D.pending.find(q=>q.id===id);if(!p||busy)return;
   if(a!=='hold'&&sure!==id+a){sure=id+a;clearTimeout(sureT);sureT=setTimeout(()=>{sure='';draw()},4000);return draw()}
@@ -399,7 +436,13 @@ P.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const{id,a
    const o=await reg.pushManager.getSubscription();if(o)await o.unsubscribe().catch(()=>{});
    await rv('POST','/api/helper/push',{sub:(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw})).toJSON()});pushMsg=''}catch(e){pushMsg=e.message}
   return load()}};
-P.onsubmit=async ev=>{ev.preventDefault();await pair($('pc').value);load()};
+async function act(k,url,b,ok){busy=k;msg='';draw();try{const q=await rv('POST',url,b,k==='copy'?18e4:0);msg=ok||q.msg}catch(e){msg=e.message}busy='';await load();setTimeout(()=>{msg='';draw()},12e3)}
+P.addEventListener('input',ev=>{if(ev.target.id==='ans'){ans.v=ev.target.value;if(sure==='fill'){sure='';const v=ans.v;draw();$('ans').value=v;$('ans').focus()}}});
+P.addEventListener('change',ev=>{if(ev.target.id==='ansk'){ans.k=ev.target.value;draw()}});
+P.onsubmit=async ev=>{ev.preventDefault();
+ if(ev.target.id==='fill'){const v=$('ans').value.trim();ans.v=v;if(!v)return;if(sure!=='fill'){sure='fill';clearTimeout(sureT);sureT=setTimeout(()=>{sure='';draw()},6000);return draw()}
+  sure='';const q=D.hint;const k=ans.k&&q.can.some(c=>c.k===ans.k)?ans.k:q.can[0].k;await act('fill','/api/helper/fill',{id:q.id,k,v},`Записано: ${q.name}, ${v}.`);if(/^Записано/.test(msg)){ans={k:'',v:''};if($('ans'))$('ans').value=''}return}
+await pair($('pc').value);load()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 (async()=>{const c=/^#c=(\d{8})$/.exec(location.hash);if(c){history.replaceState(null,'',location.pathname);if(!key)await pair(c[1])}draw();load()})();

@@ -260,6 +260,115 @@ module.exports = function (x) {
     return { cpu, load, mem: { used, all }, disk, bat, pcUp: os.uptime() * 1000, srvUp: process.uptime() * 1000, srvMem: process.memoryUsage().rss, srvCpu, online: x.online(), warn };
   }
 
+  /* ---------- «Повернути як було» ---------- */
+  function undoPlan(tid, a) {   // що саме можна повернути для запису журналу
+    const cs = x.C(tid);
+    if (a.c !== "people" || (a.tree || "main") !== tid) return null;
+    if (a.act === "delete") {
+      const v = x.trash()["people:" + a.id];
+      return v && !has(cs.people, a.id) && Math.abs(v.at - a.at) < 5000 && (v.tree || "main") === tid ? { del: v } : null;
+    }
+    if (a.act !== "update" || !has(cs.people, a.id)) return null;
+    const H = x.hist()[a.id] || [], i = H.findIndex(v => v.by === a.uid && Math.abs(v.at - a.at) < 200); if (i < 0) return null;
+    const cur = cs.people[a.id], before = H[i].data, after = i + 1 < H.length ? H[i + 1].data : cur, next = { ...cur }, f = [];
+    for (const k of keysOf(before, after)) {
+      if (eq(before[k], after[k])) continue;
+      if (k === "photoData" || (k === "photoId" && before[k] && !fs.existsSync(path.join(x.BLOBS, String(before[k]))))) return null;   // саме фото вже не повернути
+      const v = merge3(after[k], cur[k], before[k]); if (v === CONFLICT) return { late: true };
+      if (eq(v, cur[k])) continue;
+      if (v === undefined) delete next[k]; else next[k] = v; f.push(k);
+    }
+    return f.length ? { cur, next } : null;
+  }
+  function undo(tid, id, at, actor) {
+    const cs = x.C(tid), a = x.audit().find(v => v.at === at && v.id === id && v.c === "people" && (v.tree || "main") === tid), P = a && undoPlan(tid, a);
+    if (!P) return { error: "Цю зміну вже не можна повернути звідси." };
+    if (P.late) return { error: "Це поле після того змінили ще раз. Поверни його на ноутбуці через «Журнал змін»." };
+    const put = (pid, d) => { d.upd = Date.now(); d.updBy = actor.id; const b = cs.people[pid] || null; cs.people[pid] = d; x.broadcast({ c: "people", id: pid, data: d }, tid); return b; };
+    if (P.del) {
+      const v = P.del, d = { ...v.data }, BT = path.join(x.DATA, "blobs-trash");
+      const back = b => { if (okId(b) && !fs.existsSync(path.join(x.BLOBS, b))) for (const f of [b, b + ".json"]) try { fs.renameSync(path.join(BT, f), path.join(x.BLOBS, f)); } catch {} };
+      back(d.photoId); (d.album || []).forEach(q => back(q.aid)); (d.stories || []).forEach(s => s.media && back(s.media.aid));
+      put(id, d);
+      for (const s of d.spouseIds || []) { const sp = cs.people[s]; if (sp && !(sp.spouseIds || []).includes(id)) put(s, { ...sp, spouseIds: [...(sp.spouseIds || []), id] }); }
+      for (const [kid, H] of Object.entries(x.hist())) {   // повертаємо зв'язок із дітьми, якщо його зняло саме це видалення
+        const k = cs.people[kid], prev = k && [...H].reverse().find(q => q.at <= v.at + 5000 && q.at >= v.at - 6e4); if (!prev) continue;
+        const add = {}; for (const q of ["fatherId", "motherId"]) if (prev.data[q] === id && !k[q]) add[q] = id;
+        if (Object.keys(add).length) put(kid, { ...k, ...add });
+      }
+      delete x.trash()["people:" + id]; x.saveTrash(); x.record(actor, "people", id, null, d, "restore", tid);
+    } else { const b = put(id, P.next); x.record(actor, "people", id, b, P.next, undefined, tid); }
+    x.touch("people", tid); x.log(`З телефона повернуто як було: ${a.label}`);
+    return { ok: true };
+  }
+
+  /* ---------- відповідь на підказку ---------- */
+  const FILL = { birth: "дата народження", birthPlace: "місце народження", maiden: "дівоче прізвище" };
+  function okDate(s) {
+    const Y = new Date().getFullYear(); let m = /^(?:(?:(\d{1,2})\.)?(\d{1,2})\.)?(\d{4})$/.exec(s); if (!m) return false;
+    const d = +m[1] || 1, mo = +m[2] || 1, y = +m[3], t = new Date(y, mo - 1, d);
+    return y >= 1500 && y <= Y && t <= new Date() && t.getMonth() === mo - 1 && t.getDate() === d;
+  }
+  function fill(tid, id, k, v, actor) {
+    const cs = x.C(tid), cur = has(cs.people, id) ? cs.people[id] : null; v = String(v || "").trim().replace(/\s+/g, " ").slice(0, 120);
+    if (!cur || !has(FILL, k) || !v) return { error: "Впиши відповідь." };
+    if (cur[k]) return { error: "Це поле вже хтось заповнив." };
+    if (k === "birth" && !okDate(v)) return { error: "Дата має бути такою: 12.03.1956, 03.1956 або 1956." };
+    const next = { ...cur, [k]: v, upd: Date.now(), updBy: actor.id };
+    cs.people[id] = next; x.broadcast({ c: "people", id, data: next }, tid); x.record(actor, "people", id, cur, next, undefined, tid); x.touch("people", tid);
+    return { ok: true };
+  }
+
+  /* ---------- копія з телефона ---------- */
+  let copyAt = 0;
+  async function copyNow() {
+    const c = cfg(), dir = !!c.backupDir, m = c.mail, mail = !!(m && m.on && m.host && m.user && m.to);
+    if (!dir && !mail) return { error: "Спершу на ноутбуці вкажи папку або пошту: «Адміністрування» → «Резервні копії»." };
+    if (Date.now() - copyAt < 6e4) return { error: "Копію щойно робили. Спробуй за хвилину." };
+    copyAt = Date.now(); const ok = [], bad = [];
+    if (dir) { const s = await x.fullBackup(true); s.error ? bad.push(s.error) : ok.push("у папку"); }
+    if (mail) { const s = await x.mailBackup(true); s.error ? bad.push("Пошта: " + s.error) : ok.push(m.last && m.last.full === false ? "на пошту, без фото" : "на пошту"); }
+    bump(); return ok.length ? { ok: true, msg: `Копію збережено ${ok.join(" і ")}.${bad.length ? " " + bad.join(" ") : ""}` } : { error: bad.join(" ") };
+  }
+
+  /* ---------- фоторамка й свята роду ---------- */
+  function photos(tid) {
+    const P = x.C(tid).people, vis = id => P[id] && !P[id].private, out = new Map();
+    for (const p of Object.values(P)) {
+      if (!p || p.placeholder || p.private) continue;
+      const y = [yr(p.birth), yr(p.death)], life = y[0] ? (y[1] ? `${y[0]} – ${y[1]}` : p.deceased ? String(y[0]) : `${y[0]} р. н.`) : "";
+      if (okId(p.photoId)) out.set(p.photoId, { id: p.photoId, n: nm(p), t: life });
+      for (const a of p.album || []) if (a && a.kind === "photo" && okId(a.aid) && !out.has(a.aid) && (a.with || []).every(vis))
+        out.set(a.aid, { id: a.aid, n: [nm(p), ...(a.with || []).map(q => nm(P[q]))].slice(0, 4).join(", "), t: [a.caption, a.year].filter(Boolean).join(", ").slice(0, 120) });
+    }
+    return [...out.values()];
+  }
+  let daysC = {};
+  function days(tid) {
+    const n = new Date(), k = tid + n.toDateString() + rev; if (daysC.k === k) return daysC.v;
+    const v = []; for (let i = 0; i < 31; i++) for (const e of x.todayEvents(new Date(n.getFullYear(), n.getMonth(), n.getDate() + i), x.C(tid))) if (!e.nd) v.push({ in: i, t: e.t });
+    daysC = { k, v }; return v;
+  }
+
+  /* ---------- попередження наперед ---------- */
+  function forecast() {   // за скільки днів закінчиться місце
+    const c = cfg(), L = c.diskLog = c.diskLog || [], d = new Date().toISOString().slice(0, 10); let free;
+    try { const s = fs.statfsSync(x.DATA); free = s.bavail * s.bsize; } catch { return null; }
+    if (!L.length || L[L.length - 1].d !== d) { L.push({ d, f: free }); if (L.length > 30) L.shift(); x.saveConfig(); }
+    const a = L[0], n = (Date.parse(d) - Date.parse(a.d)) / 864e5; if (n < 5 || free >= a.f) return null;
+    return Math.round(free / ((a.f - free) / n));
+  }
+  function watch() {
+    const c = cfg(), W = c.warned = c.warned || {}, now = Date.now(), tid = "main", h = health(), left = forecast(); let ch = false;
+    const say = (k, every, on, t) => { if (!on) { if (W[k] && k !== "copy") { delete W[k]; ch = true; } return; } if (now - (W[k] || 0) < every) return; W[k] = now; ch = true; note(tid, { i: "⚠️", t: "Сервер родинного дерева" }, t, "", "/#tools-admin"); };
+    const last = [c.lastFull, c.mail && c.mail.last, c.lastCopy].filter(Boolean).map(v => v.at || 0).sort((a, b) => b - a)[0] || 0;
+    say("disk", 3 * 864e5, h.disk && (h.disk.free < 5e9 || left !== null && left < 30), h.disk ? `На диску ${h.disk.name} лишилося ${Math.round(h.disk.free / 1e9)} ГБ${left !== null && left < 30 ? `, цього вистачить приблизно на ${Math.max(1, left)} дн` : ""}.` : "");
+    say("bat", 6 * 36e5, h.bat && !h.bat.ac && h.bat.pct <= 40, h.bat ? `Ноутбук працює від батареї, лишилося ${h.bat.pct}%. Під'єднай зарядку, інакше дерево стане недоступним.` : "");
+    say("copy", 3 * 864e5, now - last > 7 * 864e5, last ? `Резервної копії не було вже ${Math.floor((now - last) / 864e5)} дн.` : "Резервної копії дерева ще не було.");
+    if (ch) x.saveConfig();
+  }
+  setInterval(() => { try { watch(); } catch (e) { x.log("Попередження: " + e.message); } }, +process.env.RV_WATCH_MS || 5 * 6e4).unref();
+
   /* ---------- телефон-помічник ---------- */
   function device(req) {
     const k = String(req.headers["x-helper"] || ""); if (!/^[a-f0-9]{64}$/.test(k)) return null;
@@ -318,10 +427,21 @@ module.exports = function (x) {
       const reg = x.users().filter(v => !x.isSite(v) && x.treeOf(v) === D.tid && v.created > week).map(v => ({ at: v.created, who: v.name, act: "join", label: "", f: [] }));
       return J(200, {
         now: Date.now(), rev, tree: x.treeName(D.tid), people: Object.values(cs.people).filter(v => v && !v.placeholder).length, users: x.users().filter(v => x.treeOf(v) === D.tid).length,
-        version: x.VERSION, latest: x.latest(), backup: last, backupBad: !!(c.backupCheck && c.backupCheck.ok === false), pc: health(), pending: pending(D.tid), hint: hint(D.tid, D.u, Math.max(0, Math.min(500, +(new URL(req.url, "http://x").searchParams.get("skip")) || 0))),
-        recent: x.audit().filter(a => (a.tree || "main") === D.tid && a.at > week).slice(-25).map(a => ({ at: a.at, who: uname(a.uid), own: a.uid === D.u.id, act: a.act, label: a.label, f: (a.f || []).slice(0, 5).map(ua) })).concat(reg).sort((a, b) => b.at - a.at).slice(0, 20),
+        version: x.VERSION, latest: x.latest(), backup: last, backupBad: !!(c.backupCheck && c.backupCheck.ok === false), pc: health(), days: days(D.tid), kin: x.users().filter(v => v.id !== D.u.id && !v.blocked && x.treeOf(v) === D.tid).map(v => ({ n: v.name, l: v.last || 0, c: v.created || 0 })).sort((a, b) => a.l - b.l), pending: pending(D.tid), hint: hint(D.tid, D.u, Math.max(0, Math.min(500, +(new URL(req.url, "http://x").searchParams.get("skip")) || 0))),
+        recent: x.audit().filter(a => (a.tree || "main") === D.tid && a.at > week).slice(-25).map(a => ({ at: a.at, id: a.id, undo: !!(undoPlan(D.tid, a) || {}).next || !!(undoPlan(D.tid, a) || {}).del, who: uname(a.uid), own: a.uid === D.u.id, act: a.act, label: a.label, f: (a.f || []).slice(0, 5).map(ua) })).concat(reg).sort((a, b) => b.at - a.at).slice(0, 20),
         push: x.pushSubs().some(r => r.helper === D.d.id)
       });
+    }
+    if (p === "/api/helper/photos" && req.method === "GET") return J(200, photos(D.tid));
+    if (p.startsWith("/api/helper/photo/") && req.method === "GET") {
+      const id = p.slice(18), f = path.join(x.BLOBS, id); if (!okId(id) || !photos(D.tid).some(v => v.id === id) || !fs.existsSync(f)) return J(404, {});
+      const type = String((x.readJSON(f + ".json", {}) || {}).type || ""); if (!/^image\/(jpeg|png|webp|gif)$/.test(type)) return J(404, {});
+      res.writeHead(200, { "Content-Type": type, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" }); return fs.createReadStream(f).pipe(res);
+    }
+    if (post && (p === "/api/helper/undo" || p === "/api/helper/fill" || p === "/api/helper/backup")) {
+      const b = await body(req), id = String(b.id || ""); if (!p.endsWith("backup") && !okId(id)) return J(400, { error: "bad" });
+      const r = p.endsWith("undo") ? undo(D.tid, id, +b.at, D.u) : p.endsWith("fill") ? fill(D.tid, id, String(b.k), b.v, D.u) : await copyNow();
+      return J(r.ok ? 200 : 409, r);
     }
     if (p === "/api/helper/wait" && req.method === "GET") {
       if (+(new URL(req.url, "http://x").searchParams.get("rev")) !== rev || waiting.size > 50) return J(200, { rev });
@@ -355,7 +475,7 @@ module.exports = function (x) {
     for (const [id, p] of Object.entries(P)) {
       if (!p || p.placeholder) continue;
       const married = p.gender === "f" && (p.spouseIds || []).length && !(p.fatherId && P[p.fatherId]);
-      const m = MISS.filter(([k]) => k === "photo" ? !p.photoId && !p.photoData && !(p.album || []).length : k === "maiden" ? married && !p.maiden : !p[k]).map(q => q[1]);
+      const m = MISS.filter(([k]) => k === "photo" ? !p.photoId && !p.photoData && !(p.album || []).length : k === "maiden" ? married && !p.maiden : !p[k]).map(q => q[0]);
       if (m.length) L.push({ id, m });
     }
     if (!L.length) return null;
@@ -368,7 +488,7 @@ module.exports = function (x) {
       const nx = []; for (const [k] of ring) for (const [q, r] of links(k)) if (!seen.has(q)) { seen.add(q); nx.push([q, d === 1 ? r : ""]); }
       nx.filter(([q]) => alive(q) && q !== me.personId).sort((a, b) => est(a[0]) - est(b[0])).forEach(([q, r]) => ask.length < 3 && ask.push({ n: nm(P[q]), r })); ring = nx;
     }
-    return { name: nm(p), miss: m, ask, left: L.length };
+    return { id, name: nm(p), miss: MISS.filter(q => m.includes(q[0])).map(q => q[1]), can: m.filter(k => has(FILL, k)).map(k => ({ k, l: FILL[k] })), ask, left: L.length };
   }
 
   /* ---------- тижневий підсумок у Telegram: неділя, 18:00 ---------- */
@@ -421,5 +541,5 @@ module.exports = function (x) {
     if (before && data.upd === before.upd) data.upd++;
   }
 
-  return { bump, copied, health, parseBat, stamp, weekly, plan, merge3, CONFLICT, api, onRecord, onRegister, onProps, callback, autoRun };
+  return { undo, fill, watch, okDate, bump, copied, health, parseBat, stamp, weekly, plan, merge3, CONFLICT, api, onRecord, onRegister, onProps, callback, autoRun };
 };
