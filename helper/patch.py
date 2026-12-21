@@ -44,6 +44,7 @@ if '"/helper.html"' not in sw:
     assert sw.count('"/login.html", "/rv-shim.js"')==1; sw=sw.replace('"/login.html", "/rv-shim.js"','"/login.html", "/helper.html", "/rv-shim.js"')
 p('app/sw.js',sw); p('app/version.json',json.dumps({'v':V}))
 p('helper.js',open(H+'/helper.js').read()); p('app/helper.html',open(H+'/helper.html').read())
+p('app/vendor/qrcode.js',open(H+'/qrcode.js').read())
 pkg['v']=V
 json.dump(pkg,open(R+'/update.json','w'),separators=(',',':')); json.dump({'v':V},open(R+'/version.json','w'))
 print('ok',V,len(F))

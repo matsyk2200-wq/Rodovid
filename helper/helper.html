@@ -98,6 +98,7 @@ dialog button[aria-pressed=true]{background:var(--ink);color:#1a1a1a}
 #rec li{display:flex;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
 #rec span{flex:1;overflow-wrap:anywhere}#rec time{color:var(--dim);font-size:14px;white-space:nowrap}
 #panel input{height:52px;width:12ch;padding:0 12px;border:1px solid var(--dim);border-radius:10px;background:#0004;font-size:24px;letter-spacing:.08em;font-variant-numeric:tabular-nums;user-select:text}
+#qr svg{display:block;width:min(260px,70vw);border-radius:10px}
 #code{font-size:44px;font-variant-numeric:tabular-nums;letter-spacing:.06em;user-select:text}
 .row2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
 .bad{color:var(--accent)}
@@ -330,7 +331,7 @@ for(const i of['dimon','n1','n2'])$(i).onchange=()=>{S.dim=$('dimon').checked;S.
 addEventListener('resize',drawNext);
 
 /* ---------- адміністратор ---------- */
-const P=$('panel'),DK='rv-helper-key';let key='',D=null,err='',busy='',sure='',sureT,msg='',admin=null,code='',sig='',pushT=null,pushMsg='';
+const P=$('panel'),DK='rv-helper-key';let key='',D=null,err='',busy='',sure='',sureT,msg='',admin=null,code='',qr='',base=location.origin,sig='',pushT=null,pushMsg='';
 try{key=localStorage.getItem(DK)||''}catch(e){}
 document.body.classList.add('adm');
 async function rv(m,p,b){const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
@@ -353,12 +354,20 @@ function draw(){
    <ul>${D.pending.map(card).join('')}</ul><h2>Останні зміни</h2><ul id="rec">${D.recent.map(a=>`<li><span>${esc(a.who)}: ${VERB[a.act]||'змінено'}${a.label?' <b>'+esc(a.label)+'</b>':''}${a.f.length?' ('+esc(a.f.join(', '))+')':''}</span><time>${ago(a.at)}</time></li>`).join('')||'<li><span>Змін ще не було</span></li>'}</ul>
    <h2>Сервер</h2><p>${esc(D.tree)}: людей ${D.people}, учасників ${D.users}. Версія ${esc(D.version)}${D.latest?', є новіша':''}.<br>${D.backupBad?'<span class="bad">Резервна копія пошкоджена, зроби нову.</span>':D.backup?`<span class="${noBk?'bad':''}">Резервна копія: ${ago(D.backup)}${noBk?', пора зробити нову':''}</span>`:'<span class="bad">Резервної копії ще не було</span>'}</p>`}
  }else if(admin){
-  h=`<h1>Підключити телефон</h1>${code?`<p>Відкрий на телефоні цю ж сторінку й введи код. Діє 10 хвилин.</p><div id="code">${code.slice(0,4)} ${code.slice(4)}</div>`:'<p>Телефон зможе бачити запити й вирішувати їх, але не матиме твого входу адміністратора.</p>'}
+  h=`<h1>Підключити телефон</h1>${code?`${qr?`<p>Наведи камеру телефона на QR-код і відкрий посилання в Chrome. Телефон підключиться сам. Діє 10 хвилин.</p><div id="qr">${qr}</div>`:'<p>Щоб з’явився QR-код, відкрий дерево за інтернет-адресою (https).</p>'}<p>Або відкрий на телефоні ${esc(base)}/helper.html і введи код:</p><div id="code">${code.slice(0,4)} ${code.slice(4)}</div>`:'<p>Телефон зможе бачити запити й вирішувати їх, але не матиме твого входу адміністратора.</p>'}
   <div class="row2"><button id="getCode" class="main">${code?'Новий код':'Отримати код'}</button></div>${err?`<p class="bad" role="alert">${esc(err)}</p>`:''}
   <h2>Підключені телефони</h2><ul id="rec">${admin.map(d=>`<li><span>${esc(d.name)}, був на зв’язку ${ago(d.seen)}</span><button data-off="${esc(d.id)}">Відключити</button></li>`).join('')||'<li><span>Ще немає</span></li>'}</ul>`;
  }else h=`<h1>Помічник адміністратора</h1><p>Відкрий цю сторінку на ноутбуці, де ти увійшов як адміністратор, і натисни «Отримати код». Тоді введи код тут.</p><form id="pair" class="row2"><input id="pc" inputmode="numeric" autocomplete="off" maxlength="9" aria-label="Код підключення" required><button class="main">Підключити</button></form>${err?`<p class="bad" role="alert">${esc(err)}</p>`:''}`;
  if(h!==sig){const y=P.scrollTop,v=$('pc')&&$('pc').value;sig=h;P.innerHTML=h;P.scrollTop=y;if(v&&$('pc'))$('pc').value=v}
 }
+async function makeQr(){
+ qr='';const u=await rv('GET','/api/public-url').catch(()=>({}));base=u.url||location.origin;if(!base.startsWith('https://'))return;
+ if(typeof qrcode==='undefined')await new Promise(ok=>{const t=document.createElement('script');t.src='/vendor/qrcode.js';t.onload=t.onerror=ok;document.head.append(t)});
+ if(typeof qrcode==='undefined')return;
+ const q=qrcode(0,'M');q.addData(base+'/helper.html#c='+code);q.make();const n=q.getModuleCount();let d='';
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x+3} ${y+3}h1v1h-1z`;
+ qr=`<svg viewBox="0 0 ${n+6} ${n+6}" role="img" aria-label="QR-код для телефона"><path fill="#fff" d="M0 0h${n+6}v${n+6}H0z"/><path fill="#111" d="${d}" shape-rendering="crispEdges"/></svg>`}
+async function pair(v){try{const r=await rv('POST','/api/helper/pair',{code:v,name:/Android/.test(navigator.userAgent)?'Android-телефон':'Телефон'});key=r.key;err='';try{localStorage.setItem(DK,key)}catch(e){}}catch(e){err=e.message}}
 let loadT;
 async function load(){clearTimeout(loadT);
  if(document.visibilityState==='visible'){
@@ -373,7 +382,7 @@ P.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const{id,a
   try{const r=await rv('POST','/api/helper/decide',{id,act:a,hash:p.hash});msg=a==='ok'?'Прийнято, зміни вже в дереві.':a==='no'?'Відхилено, дерево не змінилося.':r.hold?'Затримано.':'Затримку знято.'}catch(e){msg=e.message}
   busy='';await load();setTimeout(()=>{msg='';draw()},6000);return}
  if(off){try{await rv('DELETE','/api/helper/device/'+off)}catch(e){err=e.message}return load()}
- if(b.id==='getCode'){try{code=(await rv('POST','/api/helper/code',{})).code;err=''}catch(e){err=e.message}return draw()}
+ if(b.id==='getCode'){try{code=(await rv('POST','/api/helper/code',{})).code;err='';await makeQr()}catch(e){err=e.message}return draw()}
  if(b.id==='pushOn'){b.disabled=true;try{
    if(!('PushManager'in window)||!isSecureContext)throw new Error('Потрібна адреса https і браузер Chrome.');
    if(await Notification.requestPermission()!=='granted')throw new Error('Сповіщення заборонені в Chrome для цього сайту.');
@@ -381,10 +390,10 @@ P.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const{id,a
    const o=await reg.pushManager.getSubscription();if(o)await o.unsubscribe().catch(()=>{});
    await rv('POST','/api/helper/push',{sub:(await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw})).toJSON()});pushMsg=''}catch(e){pushMsg=e.message}
   return load()}};
-P.onsubmit=async ev=>{ev.preventDefault();const v=$('pc').value;try{const r=await rv('POST','/api/helper/pair',{code:v,name:/Android/.test(navigator.userAgent)?'Android-телефон':'Телефон'});key=r.key;err='';try{localStorage.setItem(DK,key)}catch(e){}}catch(e){err=e.message}load()};
+P.onsubmit=async ev=>{ev.preventDefault();await pair($('pc').value);load()};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-draw();load();
+(async()=>{const c=/^#c=(\d{8})$/.exec(location.hash);if(c){history.replaceState(null,'',location.pathname);if(!key)await pair(c[1])}draw();load()})();
 
 save();drawDial();tick();touch();peek=0;night();loadWx();
 setInterval(tick,1000);setInterval(loadWx,12e5);setInterval(()=>{if(wxErr)loadWx()},18e4);
