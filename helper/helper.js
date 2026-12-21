@@ -4,6 +4,7 @@
    Телефон має власний ключ: бачить запити й вирішує їх, але не має входу адміністратора. */
 const crypto = require("crypto");
 const sha = t => crypto.createHash("sha256").update(t).digest("hex");
+const ua = l => l === "godparents" ? "хрещені батьки" : l;
 const okId = s => /^[A-Za-z0-9_-]{1,80}$/.test(s || "");
 
 module.exports = function (x) {
@@ -93,7 +94,7 @@ module.exports = function (x) {
         if (e.act === "create" || (made && e.link)) continue;   // про нових людей уже є «Новини роду»
         const k = e.act + e.label, o = m.get(k); if (o) o.f = [...new Set([...(o.f || []), ...(e.f || [])])]; else m.set(k, { ...e });
       }
-      const T = [...m.values()].map(e => e.act === "delete" ? `видалено: ${e.label}` : `виправлено ${e.label} (${e.f.slice(0, 4).join(", ")}${e.f.length > 4 ? "…" : ""})`);
+      const T = [...m.values()].map(e => e.act === "delete" ? `видалено: ${e.label}` : `виправлено ${e.label} (${e.f.slice(0, 4).map(ua).join(", ")}${e.f.length > 4 ? "…" : ""})`);
       if (!T.length) continue;
       note(L[0].tid, { i: L.some(e => e.act === "delete") ? "🗑" : "✏️", t: "Зміни в дереві" }, `${uname(L[0].by)}: ${T.slice(0, 6).join("; ")}${T.length > 6 ? ` та ще ${T.length - 6}` : ""}`, L[0].by);
     }
@@ -166,12 +167,12 @@ module.exports = function (x) {
     }
     const D = device(req); if (!D) return S(401, { error: "helper" });
     if (p === "/api/helper/data" && req.method === "GET") {
-      const c = cfg(), cs = x.C(D.tid), last = [c.lastFull, c.mail && c.mail.last].filter(Boolean).map(v => v.at || 0).sort((a, b) => b - a)[0] || 0;
-      const reg = x.users().filter(v => !x.isSite(v) && x.treeOf(v) === D.tid && v.created > Date.now() - 14 * 864e5).map(v => ({ at: v.created, who: v.name, act: "join", label: "", f: [] }));
+      const week = Date.now() - 7 * 864e5, c = cfg(), cs = x.C(D.tid), last = [c.lastFull, c.mail && c.mail.last].filter(Boolean).map(v => v.at || 0).sort((a, b) => b - a)[0] || 0;
+      const reg = x.users().filter(v => !x.isSite(v) && x.treeOf(v) === D.tid && v.created > week).map(v => ({ at: v.created, who: v.name, act: "join", label: "", f: [] }));
       return S(200, {
         now: Date.now(), tree: x.treeName(D.tid), people: Object.values(cs.people).filter(v => v && !v.placeholder).length, users: x.users().filter(v => x.treeOf(v) === D.tid).length,
         version: x.VERSION, latest: x.latest(), backup: last, backupBad: !!(c.backupCheck && c.backupCheck.ok === false), pending: pending(D.tid),
-        recent: x.audit().filter(a => (a.tree || "main") === D.tid).slice(-25).map(a => ({ at: a.at, who: uname(a.uid), act: a.act, label: a.label, f: (a.f || []).slice(0, 5) })).concat(reg).sort((a, b) => b.at - a.at).slice(0, 20),
+        recent: x.audit().filter(a => (a.tree || "main") === D.tid && a.at > week).slice(-25).map(a => ({ at: a.at, who: uname(a.uid), act: a.act, label: a.label, f: (a.f || []).slice(0, 5).map(ua) })).concat(reg).sort((a, b) => b.at - a.at).slice(0, 20),
         push: x.pushSubs().some(r => r.helper === D.d.id)
       });
     }

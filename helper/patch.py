@@ -38,7 +38,32 @@ function autoPropsRun() {''')
     i=s.index('if (tgCall("answerCallbackQuery"'); a='if (!c.chats[chat2]) return;'
     j=s.find('!c.chats[chat2]) return;',i); assert 0<j-i<200
     j+=len('!c.chats[chat2]) return;'); s=s[:j]+'\n    if (/^a:/.test(q.data || "")) return void helperTry((h) => h.callback(chat2, q));'+s[j:]
+# люди без «невідомих осіб» і в списку дерев
+OLD='people: Object.keys(C(id).people).length }))'
+if OLD in s: r(OLD,'people: Object.values(C(id).people).filter((q) => q && !q.placeholder).length }))')
 p('server.js',s)
+
+# --- архівні люди видимі в дереві з позначкою «А» ---
+s=g('app/index.html')
+if 'bdg-a' not in s:
+    r('  return b.length ? `<span class="badges">${b.join("")}</span>` : "";','  if (isArchived(p)) b.push(`<span class="bdg bdg-a" title="в архіві: колишнє подружжя без спільних дітей" role="img" aria-label="в архіві">А</span>`);\n  return b.length ? `<span class="badges">${b.join("")}</span>` : "";')
+    r('.bdg-d{margin-left:auto}','.bdg-d{margin-left:auto}\n.badges .bdg.bdg-a{margin-left:3px;background:#8a5a12!important;border-color:#8a5a12!important;color:#fff!important;font-weight:800}\n.mini.arc,.card.arc{border-style:dashed}')
+    r('p.placeholder ? "ph-unknown" : "", p.id === meId ? "me" : ""].join(" ");','p.placeholder ? "ph-unknown" : "", p.id === meId ? "me" : "", isArchived(p) ? "arc" : ""].join(" ");')
+    r('p.placeholder ? "ph-unknown" : "", opts.ex ? "exc" : ""].join(" ");','p.placeholder ? "ph-unknown" : "", opts.ex ? "exc" : "", isArchived(p) ? "arc" : ""].join(" ");')
+    r('const exSp = exSpouses(f).filter(s => !isArchived(s));','const exSp = exSpouses(f);')
+    r('const ps = (only ? list().filter(p => only.has(p.id)) : list()).filter(p => !isArchived(p));','const ps = only ? list().filter(p => only.has(p.id)) : list();')
+    r('const ok = id => !!people[id] && (!only || only.has(id)) && !isArchived(people[id]);','const ok = id => !!people[id] && (!only || only.has(id));')
+    r('const nReal = listV().filter(p => !p.placeholder).length;','const nReal = list().filter(p => !p.placeholder).length;')
+    r('function statsHTML() {\n  const L = listV()','function statsHTML() {\n  const L = list()')
+    r('function renderHome() {\n  const L = listV()','function renderHome() {\n  const L = list()')
+    OA,NA='не з роду, ця людина перейде в архів.','не з роду, ця людина отримає в дереві позначку «А» (архів).'
+    assert OA in s; s=s.replace(OA,NA)
+    r('    if (p.death || p.deceased) icon("d", n.x + GW - 15, n.y + 15);','    if (p.death || p.deceased) icon("d", n.x + GW - 15, n.y + 15);\n    if (isArchived(p)) { ctx.fillStyle = "#8a5a12"; ctx.beginPath(); ctx.arc(n.x + 15, n.y + 38, 9, 0, 7); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = `800 11px ${F}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("А", n.x + 15, n.y + 38.5); }')
+p('app/index.html',s)
+s=g('app/rv-admin.js')
+if 'helper.html' not in s:
+    r('" хв"}</p>`;\n    const gb = $("#rvGoBk");','" хв"}</p>${R.user && R.user.site ? `<div class="actions" style="margin-top:8px"><a class="btn" href="/helper.html" target="_blank" rel="noopener">Телефон-помічник</a></div>` : ""}`;\n    const gb = $("#rvGoBk");')
+p('app/rv-admin.js',s)
 sw=g('app/sw.js'); sw,n=re.subn(r'const V = "rv-[^"]+"',f'const V = "rv-{V}"',sw); assert n==1
 if '"/helper.html"' not in sw:
     assert sw.count('"/login.html", "/rv-shim.js"')==1; sw=sw.replace('"/login.html", "/rv-shim.js"','"/login.html", "/helper.html", "/rv-shim.js"')
