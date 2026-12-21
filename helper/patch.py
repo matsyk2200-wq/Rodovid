@@ -13,7 +13,7 @@ def r(a,b):
 if 'require("./helper.js")' not in s:
     r('function autoProps() {','''var helper = null;
 try {
-  helper = require("./helper.js")({ config: () => config, users: () => users, audit: () => audit, hist: () => hist, DATA, readJSON, writeJSON, todayEvents: (d, c) => todayEvents(d, c), pushSubs: () => pushSubs, setPush: (v) => { pushSubs = v; savePush(); }, C, isSite, treeOf, treeName, touch, broadcast, record, changed, FIELD, log, send, readBody, throttled, failTry, saveConfig, propHours, pName, sendPush, pushTo, tgNotify, tgSend, tgCall, tgCfg, tgEsc, VERSION, latest: () => updateState.latest > VERSION ? updateState.latest : "" });
+  helper = require("./helper.js")({ config: () => config, users: () => users, audit: () => audit, hist: () => hist, online: () => streams.size, DATA, readJSON, writeJSON, todayEvents: (d, c) => todayEvents(d, c), pushSubs: () => pushSubs, setPush: (v) => { pushSubs = v; savePush(); }, C, isSite, treeOf, treeName, touch, broadcast, record, changed, FIELD, log, send, readBody, throttled, failTry, saveConfig, propHours, pName, sendPush, pushTo, tgNotify, tgSend, tgCall, tgCfg, tgEsc, VERSION, latest: () => updateState.latest > VERSION ? updateState.latest : "" });
 } catch (e) {
   log("\\u041F\\u043E\\u043C\\u0456\\u0447\\u043D\\u0438\\u043A: " + e.message);
 }
@@ -39,6 +39,12 @@ function autoPropsRun() {''')
     i=s.index('if (tgCall("answerCallbackQuery"'); a='if (!c.chats[chat2]) return;'
     j=s.find('!c.chats[chat2]) return;',i); assert 0<j-i<200
     j+=len('!c.chats[chat2]) return;'); s=s[:j]+'\n    if (/^a:/.test(q.data || "")) return void helperTry((h) => h.callback(chat2, q));'+s[j:]
+# копія, завантажена кнопкою, теж записує свою дату
+if 'h.copied(' not in s:
+    r('let zip = fullBackupZip();\n        return res.writeHead(','let zip = fullBackupZip();\n        res.on("finish", () => helperTry((h) => h.copied("zip")));\n        return res.writeHead(')
+    assert s.count('last: config.lastFull, check:')==2; s=s.replace('last: config.lastFull, check:','last: config.lastFull, manual: config.lastCopy || null, check:')
+# будь-яка зміна в дереві одразу будить екран помічника
+if 'h.bump()' not in s: r('function broadcast(msg, tid) {\n','function broadcast(msg, tid) {\n  helperTry((h) => h.bump());\n')
 # люди без «невідомих осіб» і в списку дерев
 OLD='people: Object.keys(C(id).people).length }))'
 if OLD in s: r(OLD,'people: Object.values(C(id).people).filter((q) => q && !q.placeholder).length }))')
@@ -84,8 +90,13 @@ function updateMoreBadge() {''')
     r('for (const id of ids) await acceptProposal(id, true); toast(`Прийнято пропозицій: ${ids.length}`);','let okN = 0; for (const id of ids) if (await acceptProposal(id, true) !== false) okN++; toast(okN === ids.length ? `Прийнято пропозицій: ${okN}` : `Прийнято: ${okN}. Ще ${ids.length - okN} потребують вашого вибору`); await new Promise(ok => setTimeout(ok, 350));')
     r('try { await db.doc("proposals/" + b.dataset.prNo).delete(); toast("Пропозицію відхилено"); }','try { if (window.RV) { await window.RV.api("POST", "/api/helper/own", { id: b.dataset.prNo, act: "no" }); await new Promise(ok => setTimeout(ok, 350)); } else await db.doc("proposals/" + b.dataset.prNo).delete(); toast("Пропозицію відхилено"); }')
     r('.bdg-d{margin-left:auto}','.bdg-d{margin-left:auto}\n.clash{margin-top:10px;padding:10px 12px;border:1.5px solid #b7791f;border-radius:12px}.clash p{margin:0 0 6px}.clash fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:8px 0}.clash legend{font-weight:600;padding:0}.clash label{display:flex!important;flex-direction:row!important;gap:8px;align-items:flex-start;padding:4px 0;overflow-wrap:anywhere}.clash input{width:auto;flex:none;margin-top:4px}')
+if 'helper/copied' not in s:
+    A='new Blob([JSON.stringify(data)], { type: "application/json" }));'; assert s.count(A)==1
+    s=s.replace(A,A+'\n  if (window.RV) window.RV.api("POST", "/api/helper/copied", {}).catch(() => {});')
 p('app/index.html',s)
 s=g('app/rv-admin.js')
+if 's.manual' not in s:
+    r('<p style="margin:0 0 8px">Остання повна копія: ${last}','${s.manual ? `<p style="margin:0 0 8px">Завантажена на пристрій: <span class="rv-ok">${ago(s.manual.at)}</span></p>` : ""}<p style="margin:0 0 8px">Остання повна копія в папку: ${last}')
 if 'helper.html' not in s:
     r('" хв"}</p>`;\n    const gb = $("#rvGoBk");','" хв"}</p>${R.user && R.user.site ? `<div class="actions" style="margin-top:8px"><a class="btn" href="/helper.html" target="_blank" rel="noopener">Телефон-помічник</a></div>` : ""}`;\n    const gb = $("#rvGoBk");')
 p('app/rv-admin.js',s)
@@ -94,6 +105,7 @@ if '"/helper.html"' not in sw:
     assert sw.count('"/login.html", "/rv-shim.js"')==1; sw=sw.replace('"/login.html", "/rv-shim.js"','"/login.html", "/helper.html", "/rv-shim.js"')
 p('app/sw.js',sw); p('app/version.json',json.dumps({'v':V}))
 p('helper.js',open(H+'/helper.js').read()); p('app/helper.html',open(H+'/helper.html').read())
+p('app/helper.webmanifest',open(H+'/helper.webmanifest').read())
 p('app/vendor/qrcode.js',open(H+'/qrcode.js').read())
 pkg['v']=V
 json.dump(pkg,open(R+'/update.json','w'),separators=(',',':')); json.dump({'v':V},open(R+'/version.json','w'))

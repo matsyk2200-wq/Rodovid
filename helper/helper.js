@@ -2,7 +2,7 @@
 /* Помічник адміністратора: екран на окремому телефоні, сповіщення про виправлення, видалення
    й нові реєстрації, рішення щодо пропозицій кнопками в Telegram і на телефоні.
    Телефон має власний ключ: бачить запити й вирішує їх, але не має входу адміністратора. */
-const crypto = require("crypto"), fs = require("fs"), path = require("path");
+const crypto = require("crypto"), fs = require("fs"), path = require("path"), os = require("os"), { execFile } = require("child_process");
 const sha = t => crypto.createHash("sha256").update(t).digest("hex");
 const ua = l => l === "godparents" ? "хрещені батьки" : l;
 const okId = s => /^[A-Za-z0-9_-]{1,80}$/.test(s || "");
@@ -175,7 +175,7 @@ module.exports = function (x) {
       note(L[0].tid, { i: L.some(e => e.act === "delete") ? "🗑" : "✏️", t: "Зміни в дереві" }, `${uname(L[0].by)}: ${T.slice(0, 6).join("; ")}${T.length > 6 ? ` та ще ${T.length - 6}` : ""}`, L[0].by);
     }
   }
-  const onRegister = u => note(x.treeOf(u), { i: "👋", t: "Новий учасник" }, `${u.name} (${u.login}) зареєструвався(лася) за запрошенням.`, u.id, "/#tools-share");
+  const onRegister = u => (bump(), note(x.treeOf(u), { i: "👋", t: "Новий учасник" }, `${u.name} (${u.login}) зареєструвався(лася) за запрошенням.`, u.id, "/#tools-share"));
   function autoRun() {   // автоприйняття: безпечне злиття, а розбіжності чекають на адміністратора
     const H = x.propHours(); if (!H) return 0;
     const lim = Date.now() - H * 36e5; let n = 0;
@@ -228,6 +228,38 @@ module.exports = function (x) {
     return true;
   }
 
+  /* ---------- стан ПК і сервера ---------- */
+  const snap = () => os.cpus().reduce((s, c) => { const t = Object.values(c.times).reduce((a, b) => a + b, 0); return { idle: s.idle + c.times.idle, all: s.all + t }; }, { idle: 0, all: 0 });
+  let load = [], prev = null, own = null, srvCpu = 0, bat = null, batAt = 0, batBusy = false;
+  function sample() {   // раз на 15 секунд, зберігаємо останні 10 хвилин
+    try {
+      const n = snap(), u = process.cpuUsage(), t = Date.now();
+      if (prev && n.all > prev.all) {
+        load.push(Math.max(0, Math.min(100, Math.round(100 - 100 * (n.idle - prev.idle) / (n.all - prev.all))))); if (load.length > 40) load.shift();
+        srvCpu = Math.round((u.user + u.system - own.u) / 1000 / Math.max(1, t - own.t) / Math.max(1, os.cpus().length) * 1000) / 10;
+      }
+      prev = n; own = { u: u.user + u.system, t };
+    } catch {}
+  }
+  sample(); setTimeout(sample, 3000).unref(); setInterval(sample, 15000).unref();
+  const parseBat = s => { const m = /^\s*(\d{1,3}),(\d+)\s*$/.exec(s || ""); return m ? { pct: Math.min(100, +m[1]), ac: +m[2] !== 1 } : null; };
+  function battery() {   // питаємо Windows не частіше ніж раз на 2 хвилини й лише коли екран помічника відкритий
+    if (process.platform !== "win32" || batBusy || Date.now() - batAt < 12e4) return;
+    batBusy = true; batAt = Date.now();
+    const ps = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+    execFile(ps, ["-NoProfile", "-NonInteractive", "-Command", "$b=Get-CimInstance Win32_Battery | Select-Object -First 1; if($b){'{0},{1}' -f $b.EstimatedChargeRemaining,$b.BatteryStatus}"], { windowsHide: true, timeout: 2e4 }, (e, out) => { batBusy = false; bat = e ? null : parseBat(out); });
+  }
+  function health() {
+    battery(); let disk = null;
+    try { const s = fs.statfsSync(x.DATA); disk = { free: s.bavail * s.bsize, all: s.blocks * s.bsize, name: process.platform === "win32" ? path.parse(x.DATA).root.replace("\\", "") : "" }; } catch {}
+    const all = os.totalmem(), used = all - os.freemem(), cpu = load.length ? load[load.length - 1] : null, long = load.slice(-20), warn = [];
+    if (long.length >= 20 && long.reduce((a, b) => a + b, 0) / long.length > 90) warn.push("процесор перевантажений уже 5 хвилин");
+    if (used / all > .92) warn.push("майже не лишилося оперативної пам’яті");
+    if (disk && (disk.free < 5e9 || disk.free / disk.all < .05)) warn.push("закінчується місце на диску");
+    if (bat && !bat.ac) warn.push("ноутбук працює від батареї");
+    return { cpu, load, mem: { used, all }, disk, bat, pcUp: os.uptime() * 1000, srvUp: process.uptime() * 1000, srvMem: process.memoryUsage().rss, srvCpu, online: x.online(), warn };
+  }
+
   /* ---------- телефон-помічник ---------- */
   function device(req) {
     const k = String(req.headers["x-helper"] || ""); if (!/^[a-f0-9]{64}$/.test(k)) return null;
@@ -265,6 +297,10 @@ module.exports = function (x) {
       const b = await body(req), id = String(b.id || ""); if (!okId(id)) return J(400, { error: "bad" });
       return J(200, decide(T, id, String(b.act), u, null, plain(b.choice) ? b.choice : undefined));
     }
+    if (p === "/api/helper/copied" && post) {   // копію завантажено кнопкою в програмі
+      if (!x.isSite(u)) return J(u ? 403 : 401, { error: "permission_denied" });
+      copied("json"); return J(200, { ok: true });
+    }
     if (p === "/api/helper/weekly") {
       if (!x.isSite(u)) return J(u ? 403 : 401, { error: "Лише для адміністратора сайту." });
       const tid = x.treeOf(u);
@@ -278,14 +314,19 @@ module.exports = function (x) {
     }
     const D = device(req); if (!D) return J(401, { error: "helper" });
     if (p === "/api/helper/data" && req.method === "GET") {
-      const week = Date.now() - 7 * 864e5, c = cfg(), cs = x.C(D.tid), last = [c.lastFull, c.mail && c.mail.last].filter(Boolean).map(v => v.at || 0).sort((a, b) => b - a)[0] || 0;
+      const week = Date.now() - 7 * 864e5, c = cfg(), cs = x.C(D.tid), last = [c.lastFull, c.mail && c.mail.last, c.lastCopy].filter(Boolean).map(v => v.at || 0).sort((a, b) => b - a)[0] || 0;
       const reg = x.users().filter(v => !x.isSite(v) && x.treeOf(v) === D.tid && v.created > week).map(v => ({ at: v.created, who: v.name, act: "join", label: "", f: [] }));
       return J(200, {
-        now: Date.now(), tree: x.treeName(D.tid), people: Object.values(cs.people).filter(v => v && !v.placeholder).length, users: x.users().filter(v => x.treeOf(v) === D.tid).length,
-        version: x.VERSION, latest: x.latest(), backup: last, backupBad: !!(c.backupCheck && c.backupCheck.ok === false), pending: pending(D.tid), hint: hint(D.tid, D.u, Math.max(0, Math.min(500, +(new URL(req.url, "http://x").searchParams.get("skip")) || 0))),
-        recent: x.audit().filter(a => (a.tree || "main") === D.tid && a.at > week).slice(-25).map(a => ({ at: a.at, who: uname(a.uid), act: a.act, label: a.label, f: (a.f || []).slice(0, 5).map(ua) })).concat(reg).sort((a, b) => b.at - a.at).slice(0, 20),
+        now: Date.now(), rev, tree: x.treeName(D.tid), people: Object.values(cs.people).filter(v => v && !v.placeholder).length, users: x.users().filter(v => x.treeOf(v) === D.tid).length,
+        version: x.VERSION, latest: x.latest(), backup: last, backupBad: !!(c.backupCheck && c.backupCheck.ok === false), pc: health(), pending: pending(D.tid), hint: hint(D.tid, D.u, Math.max(0, Math.min(500, +(new URL(req.url, "http://x").searchParams.get("skip")) || 0))),
+        recent: x.audit().filter(a => (a.tree || "main") === D.tid && a.at > week).slice(-25).map(a => ({ at: a.at, who: uname(a.uid), own: a.uid === D.u.id, act: a.act, label: a.label, f: (a.f || []).slice(0, 5).map(ua) })).concat(reg).sort((a, b) => b.at - a.at).slice(0, 20),
         push: x.pushSubs().some(r => r.helper === D.d.id)
       });
+    }
+    if (p === "/api/helper/wait" && req.method === "GET") {
+      if (+(new URL(req.url, "http://x").searchParams.get("rev")) !== rev || waiting.size > 50) return J(200, { rev });
+      await new Promise(ok => { const t = setTimeout(done, 15000); function done() { clearTimeout(t); waiting.delete(done); ok(); } waiting.add(done); req.on("close", done); });
+      return res.destroyed ? undefined : J(200, { rev });
     }
     if (p === "/api/helper/pushkey" && req.method === "GET") return J(200, { key: cfg().vapid.pub });
     if (p === "/api/helper/decide" && post) {
@@ -367,6 +408,12 @@ module.exports = function (x) {
     }
   } catch (e) { x.log("Копія перед оновленням: " + e.message); }
 
+  function copied(kind) { cfg().lastCopy = { at: Date.now(), kind }; x.saveConfig(); bump(); }
+
+  /* миттєве оновлення екрана: телефон чекає на запиті, доки щось зміниться */
+  let rev = Date.now(), bumpT = null; const waiting = new Set();
+  function bump() { if (!bumpT) bumpT = setTimeout(() => { bumpT = null; rev++; const W = [...waiting]; waiting.clear(); W.forEach(f => f()); }, 300); }
+
   // хто й коли змінив картку, визначає сервер, а не програма на пристрої
   function stamp(u, before, data) {
     data.updBy = u.id;
@@ -374,5 +421,5 @@ module.exports = function (x) {
     if (before && data.upd === before.upd) data.upd++;
   }
 
-  return { stamp, weekly, plan, merge3, CONFLICT, api, onRecord, onRegister, onProps, callback, autoRun };
+  return { bump, copied, health, parseBat, stamp, weekly, plan, merge3, CONFLICT, api, onRecord, onRegister, onProps, callback, autoRun };
 };
