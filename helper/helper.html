@@ -102,6 +102,15 @@ dialog button[aria-pressed=true]{background:var(--ink);color:#1a1a1a}
 #code{font-size:44px;font-variant-numeric:tabular-nums;letter-spacing:.06em;user-select:text}
 .row2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
 .bad{color:var(--accent)}
+/* сервер мовчить: увесь екран стає червоним; немає інтернету на телефоні — сірим */
+body{transition:background-color .6s}
+body.down{--bg:#8f1d1d;--tile:#6d1414;--line:#b34a4a;--dim:#f3c9c4;--accent:#ffd9d2}
+body.nonet{--bg:#45484d;--tile:#33363a;--line:#666a70;--dim:#cfd2d6;--accent:#fff}
+.big{font-size:clamp(20px,6vh,30px);line-height:1.25}
+.hint{background:var(--tile);border-radius:12px;padding:12px 14px;margin-top:12px}.hint p{margin:0 0 4px}
+.clash{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}.clash b{display:block}
+.clash button{display:block;width:100%;min-height:46px;height:auto;padding:8px 12px!important;margin-top:6px;text-align:left;overflow-wrap:anywhere}
+#panel .clash button[aria-pressed=true]{background:var(--ink);color:#1a1a1a}
 .adm .bar{top:auto;bottom:8px;right:auto;left:max(8px,env(safe-area-inset-left));background:var(--bg);border-radius:30px;padding:4px}
 @media (orientation:portrait){body.adm{overflow:hidden}.adm main{grid-template:minmax(0,26vh) auto minmax(0,1fr)/minmax(0,1fr)}.adm #panel{grid-area:3/1}.adm .bar{bottom:auto;top:8px}}
 </style>
@@ -331,32 +340,35 @@ for(const i of['dimon','n1','n2'])$(i).onchange=()=>{S.dim=$('dimon').checked;S.
 addEventListener('resize',drawNext);
 
 /* ---------- адміністратор ---------- */
-const P=$('panel'),DK='rv-helper-key';let key='',D=null,err='',busy='',sure='',sureT,msg='',admin=null,code='',qr='',base=location.origin,sig='',pushT=null,pushMsg='';
-try{key=localStorage.getItem(DK)||''}catch(e){}
+const P=$('panel'),DK='rv-helper-key';let key='',D=null,err='',busy='',sure='',sureT,msg='',admin=null,code='',qr='',base=location.origin,sig='',pushT=null,pushMsg='',skip=0,skipDay='',pick={},wk=null,okAt=0,fails=0,noNet=false,wasDown=0;const OK='rv-helper-ok';
+try{key=localStorage.getItem(DK)||'';okAt=+localStorage.getItem(OK)||0}catch(e){}
 document.body.classList.add('adm');
 async function rv(m,p,b){const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
  try{const r=await fetch(p,{method:m,headers:{'X-RV':'1',...(key?{'X-Helper':key}:{}),...(b?{'Content-Type':'application/json'}:{})},body:b?JSON.stringify(b):undefined,signal:c.signal,cache:'no-store'});
   const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(new Error(j.error||'Сервер відповів: '+r.status),{code:r.status});return j}finally{clearTimeout(t)}}
 const ago=t=>{const m=Math.max(0,Math.round((Date.now()-t)/6e4));if(m<1)return'щойно';if(m<60)return m+' хв тому';const n=new Date(),d=new Date(t),q=dayDiff(d,n);const h=pad(d.getHours())+':'+pad(d.getMinutes());return q===0?'сьогодні, '+h:q===-1?'вчора, '+h:d.toLocaleDateString('uk-UA',{day:'numeric',month:'short'})};
+const span=ms=>{const m=Math.max(1,Math.round(ms/6e4));return m<60?m+' хв':m<1440?`${Math.floor(m/60)} год ${m%60} хв`:`${Math.floor(m/1440)} дн ${Math.floor(m%1440/60)} год`};
 const left=t=>{const m=Math.round((t-Date.now())/6e4);return m<=0?'за кілька хвилин':m<60?`через ${m} хв`:`через ${Math.round(m/60)} год`};
 const VERB={create:'додано',update:'змінено',delete:'видалено',restore:'відновлено',join:'новий учасник',merge:'з’єднано',unmerge:'роз’єднано'};
 function card(p){
  const ch=p.ch.map(c=>`<li><b>${c.k==='new'?'Додати':c.k==='del'?'Видалити':'Змінити'}: ${esc(c.name)}</b>${c.f.map(f=>`<br>${esc(f.l)}: ${c.k==='new'?esc(f.b):`<s>${esc(f.a||'порожньо')}</s> → ${esc(f.b||'порожньо')}`}`).join('')}${c.more&&c.more.length?`<br><small>${c.k==='edit'?'також: ':''}${esc(c.more.join(', '))}</small>`:''}</li>`).join('');
- const b=(a,t,c)=>{const k=p.id+a;return`<button data-id="${esc(p.id)}" data-a="${a}" class="${sure===k?'sure':c||''}" ${busy?'disabled':''}>${sure===k?'Точно? Торкнись ще раз':t}</button>`};
- return`<li class="pr"><header><b>${esc(p.who)}</b><span>${ago(p.at)}</span></header><p>${esc(p.sum)}</p><ul>${ch}</ul><small>${p.hold?'Затримано: без тебе не застосується':p.auto?'Застосується сама '+left(p.auto):'Чекає твого рішення'}</small><footer>${b('ok','Прийняти','main')}${b('no','Відхилити')}${p.auto||p.hold?b('hold',p.hold?'Зняти затримку':'Затримати'):''}</footer></li>`}
+ const wait=(p.conf||[]).some(c=>!(pick[p.id]||{})[c.key]);const b=(a,t,c)=>{const k=p.id+a;return`<button data-id="${esc(p.id)}" data-a="${a}" class="${sure===k?'sure':c||''}" ${busy||a==='ok'&&wait?'disabled':''}>${sure===k?'Точно? Торкнись ще раз':t}</button>`};
+ return`<li class="pr"><header><b>${esc(p.who)}</b><span>${ago(p.at)}</span></header><p>${esc(p.sum)}</p><ul>${ch}</ul>${(p.conf||[]).map(c=>{const v=(pick[p.id]||{})[c.key],o=(w,t,x)=>`<button data-id="${esc(p.id)}" data-ck="${esc(c.key)}" data-cv="${w}" aria-pressed="${v===w}">${t}: ${esc(x||'порожньо')}</button>`;return`<div class="clash"><b>${esc(c.name)}, ${esc(c.l)}: змінили двоє. Що лишити?</b>${o('m','Зараз',c.mine)}${o('t','Пропонують',c.theirs)}</div>`}).join('')}<small>${p.hold?'Затримано: без тебе не застосується':p.auto?'Застосується сама '+left(p.auto):'Чекає твого рішення'}</small><footer>${b('ok',wait?'Спершу обери вище':'Прийняти','main')}${b('no','Відхилити')}${p.auto||p.hold?b('hold',p.hold?'Зняти затримку':'Затримати'):''}</footer></li>`}
 function draw(){
  let h='';
  if(key){
-  if(!D)h=`<h1>Родинне дерево</h1><p>${err?esc(err):'З’єднуюся з сервером…'}</p>`;
+  const down=fails>1;document.body.classList.toggle('down',down&&!noNet);document.body.classList.toggle('nonet',down&&noNet);
+  if(down)h=`<h1>${noNet?'На телефоні немає інтернету':'Сервер не відповідає'}</h1><p class="big" role="alert">${okAt?`Останній зв’язок: ${ago(okAt)}. Мовчить ${span(Date.now()-okAt)}.`:'Зв’язку ще не було.'}</p><p>${noNet?'Перевір Wi-Fi на телефоні. Чи працює сервер, зараз невідомо.':'Перевір, чи ввімкнений і не спить ноутбук із сервером, чи є там інтернет і чи запущений Tailscale.'}</p><div class="row2"><button id="retry" class="main">Перевірити зараз</button></div>${D&&D.pending.length?`<p class="dim">До цього чекали рішення: ${D.pending.length}</p>`:''}`;
+  else if(!D)h=`<h1>Родинне дерево</h1><p>${err?esc(err):'З’єднуюся з сервером…'}</p>`;
   else{const n=D.pending.length,noBk=!D.backup||Date.now()-D.backup>14*864e5;
    h=`<h1>${n?`Чекають рішення: ${n}`:'Усе вирішено'}</h1>${err?`<p class="bad" role="alert">${esc(err)} Показую дані за ${ago(D.now)}.</p>`:''}${msg?`<p role="status">${esc(msg)}</p>`:''}
    ${D.push?'':`<div class="row2"><button id="pushOn" class="main">Увімкнути сповіщення</button><span class="dim">${esc(pushMsg)}</span></div>`}
-   <ul>${D.pending.map(card).join('')}</ul><h2>Нове за 7 днів</h2><ul id="rec">${D.recent.map(a=>`<li><span>${esc(a.who)}: ${VERB[a.act]||'змінено'}${a.label?' <b>'+esc(a.label)+'</b>':''}${a.f.length?' ('+esc(a.f.join(', '))+')':''}</span><time>${ago(a.at)}</time></li>`).join('')||'<li><span>За останні 7 днів змін не було</span></li>'}</ul>
+   <ul>${D.pending.map(card).join('')}</ul>${D.hint?`<div class="hint"><p><b>${esc(D.hint.name)}: немає ${esc(D.hint.miss.join(', '))}</b></p><p>${D.hint.ask.length?'Спитай: '+D.hint.ask.map(q=>esc(q.n)+(q.r?` (${esc(q.r)})`:'')).join(', '):'Серед рідних у дереві спитати вже нікого, спробуй архіви'}</p><div class="row2"><button id="skip">Інша підказка</button><span class="dim">карток із прогалинами: ${D.hint.left}</span></div></div>`:''}<h2>Нове за 7 днів</h2><ul id="rec">${D.recent.map(a=>`<li><span>${esc(a.who)}: ${VERB[a.act]||'змінено'}${a.label?' <b>'+esc(a.label)+'</b>':''}${a.f.length?' ('+esc(a.f.join(', '))+')':''}</span><time>${ago(a.at)}</time></li>`).join('')||'<li><span>За останні 7 днів змін не було</span></li>'}</ul>
    <h2>Сервер</h2><p>${esc(D.tree)}: людей ${D.people}, учасників ${D.users}. Версія ${esc(D.version)}${D.latest?', є новіша':''}.<br>${D.backupBad?'<span class="bad">Резервна копія пошкоджена, зроби нову.</span>':D.backup?`<span class="${noBk?'bad':''}">Резервна копія: ${ago(D.backup)}${noBk?', пора зробити нову':''}</span>`:'<span class="bad">Резервної копії ще не було</span>'}</p>`}
  }else if(admin){
   h=`<h1>Підключити телефон</h1>${code?`${qr?`<p>Наведи камеру телефона на QR-код і відкрий посилання в Chrome. Телефон підключиться сам. Діє 10 хвилин.</p><div id="qr">${qr}</div>`:'<p>Щоб з’явився QR-код, відкрий дерево за інтернет-адресою (https).</p>'}<p>Або відкрий на телефоні ${esc(base)}/helper.html і введи код:</p><div id="code">${code.slice(0,4)} ${code.slice(4)}</div>`:'<p>Телефон зможе бачити запити й вирішувати їх, але не матиме твого входу адміністратора.</p>'}
   <div class="row2"><button id="getCode" class="main">${code?'Новий код':'Отримати код'}</button></div>${err?`<p class="bad" role="alert">${esc(err)}</p>`:''}
-  <h2>Підключені телефони</h2><ul id="rec">${admin.map(d=>`<li><span>${esc(d.name)}, був на зв’язку ${ago(d.seen)}</span><button data-off="${esc(d.id)}">Відключити</button></li>`).join('')||'<li><span>Ще немає</span></li>'}</ul>`;
+  ${wk?`<h2>Тижневий підсумок у Telegram</h2><p>${!wk.bot?'Спершу підключи Telegram-бота в «Адмініструванні».':wk.on?`Щонеділі о 18:00 його отримають усі, хто підключив бота: ${wk.n}.`:'Вимкнено.'}</p>${wk.bot?`<div class="row2"><button id="wkOn">${wk.on?'Вимкнути':'Увімкнути'}</button>${wk.me?`<button id="wkTest">Надіслати пробу лише мені</button>`:''}<span class="dim">${esc(msg)}</span></div>`:''}`:''}<h2>Підключені телефони</h2><ul id="rec">${admin.map(d=>`<li><span>${esc(d.name)}, був на зв’язку ${ago(d.seen)}</span><button data-off="${esc(d.id)}">Відключити</button></li>`).join('')||'<li><span>Ще немає</span></li>'}</ul>`;
  }else h=`<h1>Помічник адміністратора</h1><p>Відкрий цю сторінку на ноутбуці, де ти увійшов як адміністратор, і натисни «Отримати код». Тоді введи код тут.</p><form id="pair" class="row2"><input id="pc" inputmode="numeric" autocomplete="off" maxlength="9" aria-label="Код підключення" required><button class="main">Підключити</button></form>${err?`<p class="bad" role="alert">${esc(err)}</p>`:''}`;
  if(h!==sig){const y=P.scrollTop,v=$('pc')&&$('pc').value;sig=h;P.innerHTML=h;P.scrollTop=y;if(v&&$('pc'))$('pc').value=v}
 }
@@ -371,15 +383,20 @@ async function pair(v){try{const r=await rv('POST','/api/helper/pair',{code:v,na
 let loadT;
 async function load(){clearTimeout(loadT);
  if(document.visibilityState==='visible'){
-  if(key){try{D=await rv('GET','/api/helper/data');err=''}catch(e){if(e.code===401){key='';D=null;try{localStorage.removeItem(DK)}catch(_){}err='Цей телефон відключено. Введи новий код.'}else err='Немає зв’язку із сервером.'}}
-  else if(admin||D===null){try{admin=await rv('GET','/api/helper/devices')}catch(e){admin=null}}
+  if(key){try{const dk=new Date().toDateString();if(dk!==skipDay){skipDay=dk;skip=0}
+   D=await rv('GET','/api/helper/data?skip='+skip);err='';if(fails>1){msg='Сервер знову на зв’язку. Мовчав '+span(Date.now()-okAt)+'.';setTimeout(()=>{msg='';draw()},6e4)}fails=0;okAt=Date.now();try{localStorage.setItem(OK,okAt)}catch(e){}}catch(e){if(e.code===401){key='';D=null;try{localStorage.removeItem(DK)}catch(_){}err='Цей телефон відключено. Введи новий код.'}else{err='Немає зв’язку із сервером.';fails++;if(fails>1)noNet=!navigator.onLine||!await fetch('https://api.open-meteo.com/v1/forecast?latitude=50&longitude=30&current=is_day',{cache:'no-store',signal:AbortSignal.timeout?AbortSignal.timeout(8000):undefined}).then(()=>true,()=>false)}}}
+  else if(admin||D===null){try{admin=await rv('GET','/api/helper/devices');wk=await rv('GET','/api/helper/weekly').catch(()=>null)}catch(e){admin=null}}
   draw()}
- loadT=setTimeout(load,15000)}
-P.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const{id,a,off}=b.dataset;
+ loadT=setTimeout(load,fails===1?5000:15000)}
+P.onclick=async ev=>{const b=ev.target.closest('button');if(!b)return;const{id,a,off,ck,cv}=b.dataset;
+ if(ck){(pick[id]=pick[id]||{})[ck]=cv;return draw()}
+ if(b.id==='retry'){b.disabled=true;return load()}
+ if(b.id==='skip'){skip++;return load()}
+ if(b.id==='wkOn'||b.id==='wkTest'){b.disabled=true;try{wk=await rv('POST','/api/helper/weekly',b.id==='wkOn'?{on:!wk.on}:{test:true});msg=b.id==='wkTest'?'Надіслано в Telegram.':''}catch(e){msg=e.message}return draw()}
  if(a){const p=D.pending.find(q=>q.id===id);if(!p||busy)return;
   if(a!=='hold'&&sure!==id+a){sure=id+a;clearTimeout(sureT);sureT=setTimeout(()=>{sure='';draw()},4000);return draw()}
   sure='';busy=id;draw();
-  try{const r=await rv('POST','/api/helper/decide',{id,act:a,hash:p.hash});msg=a==='ok'?'Прийнято, зміни вже в дереві.':a==='no'?'Відхилено, дерево не змінилося.':r.hold?'Затримано.':'Затримку знято.'}catch(e){msg=e.message}
+  try{const r=await rv('POST','/api/helper/decide',{id,act:a,hash:p.hash,choice:pick[id]||{}});delete pick[id];msg=a==='ok'?'Прийнято, зміни вже в дереві.':a==='no'?'Відхилено, дерево не змінилося.':r.hold?'Затримано.':'Затримку знято.'}catch(e){msg=e.message}
   busy='';await load();setTimeout(()=>{msg='';draw()},6000);return}
  if(off){try{await rv('DELETE','/api/helper/device/'+off)}catch(e){err=e.message}return load()}
  if(b.id==='getCode'){try{code=(await rv('POST','/api/helper/code',{})).code;err='';await makeQr()}catch(e){err=e.message}return draw()}

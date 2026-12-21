@@ -13,7 +13,7 @@ def r(a,b):
 if 'require("./helper.js")' not in s:
     r('function autoProps() {','''var helper = null;
 try {
-  helper = require("./helper.js")({ config: () => config, users: () => users, audit: () => audit, pushSubs: () => pushSubs, setPush: (v) => { pushSubs = v; savePush(); }, C, isSite, treeOf, treeName, touch, broadcast, record, changed, FIELD, log, send, readBody, throttled, failTry, saveConfig, propHours, pName, sendPush, pushTo, tgNotify, tgSend, tgCall, tgCfg, tgEsc, VERSION, latest: () => updateState.latest > VERSION ? updateState.latest : "" });
+  helper = require("./helper.js")({ config: () => config, users: () => users, audit: () => audit, hist: () => hist, DATA, readJSON, writeJSON, todayEvents: (d, c) => todayEvents(d, c), pushSubs: () => pushSubs, setPush: (v) => { pushSubs = v; savePush(); }, C, isSite, treeOf, treeName, touch, broadcast, record, changed, FIELD, log, send, readBody, throttled, failTry, saveConfig, propHours, pName, sendPush, pushTo, tgNotify, tgSend, tgCall, tgCfg, tgEsc, VERSION, latest: () => updateState.latest > VERSION ? updateState.latest : "" });
 } catch (e) {
   log("\\u041F\\u043E\\u043C\\u0456\\u0447\\u043D\\u0438\\u043A: " + e.message);
 }
@@ -25,16 +25,17 @@ function helperTry(fn) {
   }
 }
 function autoProps() {
-  return helper ? helper.autoRun(autoPropsRun) : autoPropsRun();
+  return helper ? helper.autoRun() : autoPropsRun();
 }
 function autoPropsRun() {''')
     r('if (!pushSubs.length || !after) return;','if (!after) return;')
     r('kind: "prop", t: after.summary','kind: "prop", pid: id, t: after.summary')
     r('props.length && tgNotify((x) => x.id !== by && x.role === "admin" && sameT(x), `','props.length && helper && helperTry((h) => h.onProps(props, by, who2)), props.length && !helper && tgNotify((x) => x.id !== by && x.role === "admin" && sameT(x), `')
+    r('let before = CS[c][id];\n        c === "proposals"','let before = CS[c][id];\n        c === "people" && helperTry((h) => h.stamp(u, before, data)), c === "proposals"')
     r('saveHist()), !after)) {','saveHist()), helperTry((h) => h.onRecord(u, c, id, before, after, act, f, tid, label)), !after)) {')
     r('inv.own && notifySite(','!inv.own && helperTry((h) => h.onRegister(nu)), inv.own && notifySite(')
     r('sendPush(r, msg)))','sendPush(r, r.helper ? { ...msg, url: "/helper.html" } : msg)))')
-    r('    if (!p.startsWith("/api/") && !p.startsWith("/_blob/")) {','    if (p.startsWith("/api/helper/") && helper) return await helper.api(req, res, p, ip, u);\n    if (!p.startsWith("/api/") && !p.startsWith("/_blob/")) {')
+    r('    if (!p.startsWith("/api/") && !p.startsWith("/_blob/")) {','    if (p.startsWith("/api/helper/") && helper) return await helper.api(req, res, p, ip, u, T);\n    if (!p.startsWith("/api/") && !p.startsWith("/_blob/")) {')
     i=s.index('if (tgCall("answerCallbackQuery"'); a='if (!c.chats[chat2]) return;'
     j=s.find('!c.chats[chat2]) return;',i); assert 0<j-i<200
     j+=len('!c.chats[chat2]) return;'); s=s[:j]+'\n    if (/^a:/.test(q.data || "")) return void helperTry((h) => h.callback(chat2, q));'+s[j:]
@@ -59,6 +60,30 @@ if 'bdg-a' not in s:
     OA,NA='не з роду, ця людина перейде в архів.','не з роду, ця людина отримає в дереві позначку «А» (архів).'
     assert OA in s; s=s.replace(OA,NA)
     r('    if (p.death || p.deceased) icon("d", n.x + GW - 15, n.y + 15);','    if (p.death || p.deceased) icon("d", n.x + GW - 15, n.y + 15);\n    if (isArchived(p)) { ctx.fillStyle = "#8a5a12"; ctx.beginPath(); ctx.arc(n.x + 15, n.y + 38, 9, 0, 7); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = `800 11px ${F}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("А", n.x + 15, n.y + 38.5); }')
+if 'askClash' not in s:
+    r('async function acceptProposal(id, quiet) {\n  const pr = proposals.find(p => p.id === id); if (!pr) return;','''async function acceptProposal(id, quiet, choice) {
+  const pr = proposals.find(p => p.id === id); if (!pr) return;
+  if (window.RV) {   // the server merges only what the relative really changed and asks when both sides edited the same field
+    let r; try { r = await window.RV.api("POST", "/api/helper/own", { id, act: "ok", choice }); } catch { toast("Не вдалося прийняти зміни."); return false; }
+    if (r.conflicts) { if (!quiet) askClash(id, r.conflicts); return false; }
+    if (!quiet) { toast(r.ok ? "Зміни прийнято" : r.error || "Не вдалося прийняти зміни."); setTimeout(() => openTools("share"), 350); }
+    return !!r.ok;
+  }''')
+    r('function updateMoreBadge() {','''function askClash(id, L) {
+  const b = document.querySelector(`[data-pr-ok="${CSS.escape(id)}"]`), box = b && b.closest(".prop"); if (!box) return;
+  const old = box.querySelector(".clash"); if (old) old.remove();
+  const d = document.createElement("div"); d.className = "clash";
+  d.innerHTML = `<p><b>Це змінили й ви, й родич. Що лишити?</b></p>${L.map((c, i) => `<fieldset><legend>${esc(c.name)}: ${esc(c.l)}</legend>
+    <label><input type="radio" name="cl-${esc(id)}-${i}" value="m"> Зараз: ${esc(c.mine || "порожньо")}</label><label><input type="radio" name="cl-${esc(id)}-${i}" value="t"> Пропонують: ${esc(c.theirs || "порожньо")}</label></fieldset>`).join("")}<button class="primary small" disabled>Застосувати</button>`;
+  box.append(d); const go = d.querySelector("button"), val = i => (d.querySelector(`[name="cl-${CSS.escape(id)}-${i}"]:checked`) || {}).value;
+  d.onchange = () => { go.disabled = !L.every((c, i) => val(i)); };
+  go.onclick = () => { go.disabled = true; acceptProposal(id, false, Object.fromEntries(L.map((c, i) => [c.key, val(i)]))); };
+  d.scrollIntoView({ block: "nearest" });
+}
+function updateMoreBadge() {''')
+    r('for (const id of ids) await acceptProposal(id, true); toast(`Прийнято пропозицій: ${ids.length}`);','let okN = 0; for (const id of ids) if (await acceptProposal(id, true) !== false) okN++; toast(okN === ids.length ? `Прийнято пропозицій: ${okN}` : `Прийнято: ${okN}. Ще ${ids.length - okN} потребують вашого вибору`); await new Promise(ok => setTimeout(ok, 350));')
+    r('try { await db.doc("proposals/" + b.dataset.prNo).delete(); toast("Пропозицію відхилено"); }','try { if (window.RV) { await window.RV.api("POST", "/api/helper/own", { id: b.dataset.prNo, act: "no" }); await new Promise(ok => setTimeout(ok, 350)); } else await db.doc("proposals/" + b.dataset.prNo).delete(); toast("Пропозицію відхилено"); }')
+    r('.bdg-d{margin-left:auto}','.bdg-d{margin-left:auto}\n.clash{margin-top:10px;padding:10px 12px;border:1.5px solid #b7791f;border-radius:12px}.clash p{margin:0 0 6px}.clash fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:8px 0}.clash legend{font-weight:600;padding:0}.clash label{display:flex!important;flex-direction:row!important;gap:8px;align-items:flex-start;padding:4px 0;overflow-wrap:anywhere}.clash input{width:auto;flex:none;margin-top:4px}')
 p('app/index.html',s)
 s=g('app/rv-admin.js')
 if 'helper.html' not in s:
