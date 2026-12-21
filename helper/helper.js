@@ -124,13 +124,21 @@ module.exports = function (x) {
     return { ok: true, act };
   }
   const SHOW = ["surname", "name", "patronymic", "maiden", "birth", "birthPlace", "death", "deathPlace", "residence", "occupation", "fatherId", "motherId", "bio"];
-  function details(cs, pr, P) {
-    const val = (k, v) => k === "fatherId" || k === "motherId" ? (v ? nm(cs.people[v] || (pr.people || []).find(p => p.id === v)) : "") : typeof v === "string" ? v.slice(0, 160) : "";
+  function details(cs, pr, P, long) {
+    const cut = long ? 1500 : 160;
+    const val = (k, v) => k === "fatherId" || k === "motherId" ? (v ? nm(cs.people[v] || (pr.people || []).find(p => p.id === v)) : "") : typeof v === "string" ? v.slice(0, cut) : "";
+    const ids = (L, k) => (L || []).map(q => q && (q[k] || q.id)).filter(Boolean);
     return (P || plan(cs, pr)).ops.filter(o => !(o.next || o.cur).placeholder).map(o => {
-      if (o.k === "del") return { k: "del", name: nm(o.cur), f: [] };
-      const a = o.cur || {}, labels = o.cur ? x.changed(a, o.next).map(ua) : [];
-      const f = SHOW.filter(k => val(k, a[k]) !== val(k, o.next[k])).map(k => ({ l: x.FIELD[k] || k, a: val(k, a[k]), b: val(k, o.next[k]) }));
-      return { k: o.k, name: nm(o.next), f, more: labels.filter(l => !f.some(q => q.l === l)) };
+      if (o.k === "del") return { k: "del", name: nm(o.cur), f: [], img: [] };
+      const a = o.cur || {}, n = o.next, labels = o.cur ? x.changed(a, n).map(ua) : [];
+      const f = SHOW.filter(k => val(k, a[k]) !== val(k, n[k])).map(k => ({ l: x.FIELD[k] || k, a: val(k, a[k]), b: val(k, n[k]) }));
+      const cnt = (k, l, key) => { const A = ids(a[k], key), B = ids(n[k], key), add = B.filter(q => !A.includes(q)).length, rm = A.filter(q => !B.includes(q)).length;
+        if (add || rm) f.push({ l, a: "", b: [add && `додано ${add}`, rm && `прибрано ${rm}`].filter(Boolean).join(", "), c: 1 }); };
+      cnt("album", "фото й документи", "aid"); cnt("stories", "історії", "id"); cnt("spouseIds", "подружжя");
+      if ((a.photoId || "") !== (n.photoId || "") || (a.photoData || "") !== (n.photoData || "")) f.push({ l: "головне фото", a: "", b: n.photoId || n.photoData ? "нове фото" : "прибрано", c: 1 });
+      const A = ids(a.album, "aid"), img = [n.photoId !== a.photoId && n.photoId, ...(n.album || []).filter(q => q && q.kind === "photo" && q.aid && !A.includes(q.aid)).map(q => q.aid)].filter(q => okId(q)).slice(0, 6);
+      const done = new Set(f.map(q => q.l)), skip = ["фото", "фото й документи", "історії", "подружжя"];
+      return { k: o.k, name: nm(n), f, img, more: labels.filter(l => !done.has(l) && !skip.includes(l)) };
     }).slice(0, 12);
   }
   function pending(tid) {
@@ -206,22 +214,38 @@ module.exports = function (x) {
     const d = a => cbd(a, pr, tid, pid), kb = Buffer.byteLength(d("m")) <= 64 ? { reply_markup: { inline_keyboard: [[{ text: "Лишити як є", callback_data: d("m") }, { text: "Взяти запропоноване", callback_data: d("t") }], [{ text: "❌ Відхилити все", callback_data: d("n") }]] } } : {};
     for (const [chat, l] of Object.entries(c.chats || {})) if ((!only || only === chat) && l.uid !== pr.by && may(user(l.uid), tid)) x.tgSend(chat, `⚖️ <b>Те саме поле змінили двоє</b>\n${x.tgEsc(uname(pr.by))}: ${x.tgEsc(String(pr.summary || "").slice(0, 200))}\n${clashText(L)}\n\nРешта змін із пропозиції застосується в обох випадках.`, kb);
   }
+  function propMsg(tid, pid, pr) {
+    const cs = x.C(tid), H = x.propHours(), P = plan(cs, pr), D = details(cs, pr, P);
+    const ch = D.slice(0, 8).map(d => `\n${d.k === "new" ? "➕ Додати" : d.k === "del" ? "🗑 Видалити" : "✏️ Змінити"}: <b>${x.tgEsc(d.name)}</b>` +
+      d.f.slice(0, 10).map(f => `\n   • ${x.tgEsc(f.l)}: ${f.c || d.k === "new" ? x.tgEsc(String(f.b).slice(0, 300)) : `<s>${x.tgEsc(String(f.a || "порожньо").slice(0, 150))}</s> → ${x.tgEsc(String(f.b || "порожньо").slice(0, 300))}`}`).join("") +
+      (d.more && d.more.length ? `\n   • також: ${x.tgEsc(d.more.join(", "))}` : "")).join("") || "\nЗміни вже є в дереві, приймати нічого не треба.";
+    const when = pr.hold ? "\n\n⏸ Затримано: без тебе не застосується." : H && !P.conf.length ? `\n\n⏳ Без відповіді застосується сама ${new Date((pr.at || 0) + H * 36e5).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Kyiv" })}.` : "";
+    const text = `📝 <b>Пропозиція від ${x.tgEsc(uname(pr.by))}</b>${pr.summary ? `\n<i>${x.tgEsc(String(pr.summary).slice(0, 200))}</i>` : ""}\n${ch}${P.conf.length ? "\n\n⚖️ Частину цих полів змінили й ви. Після «Прийняти» бот спитає, що лишити." : ""}${when}`.slice(0, 4000);
+    const d = a => cbd(a, pr, tid, pid), row = [{ text: "✅ Прийняти", callback_data: d("o") }, { text: "❌ Відхилити", callback_data: d("n") }];
+    const kb = Buffer.byteLength(d("h")) <= 64 ? { reply_markup: { inline_keyboard: H ? [row, [{ text: pr.hold ? "▶️ Зняти затримку" : "⏸ Затримати", callback_data: d("h") }]] : [row] } } : {};
+    return [text, kb];
+  }
   function onProps(items, by, who) {
-    const tid = x.treeOf(user(by)), cs = x.C(tid), H = x.propHours(), c = x.tgCfg(); if (!c.on || !c.token) return;
+    const tid = x.treeOf(user(by)), cs = x.C(tid), c = x.tgCfg(); if (!c.on || !c.token) return;
     for (const pid of [...new Set(items.map(i => i.pid))].slice(0, 10)) {
       const pr = cs.proposals[pid]; if (!pr) continue;
-      const ch = details(cs, pr).slice(0, 6).map(d => `• ${d.k === "new" ? "додати" : d.k === "del" ? "видалити" : "змінити"} <b>${x.tgEsc(d.name)}</b>${d.f.length ? ": " + x.tgEsc(d.f.slice(0, 4).map(f => d.k === "new" ? `${f.l} ${f.b}` : `${f.l} «${f.a || "—"}» → «${f.b || "—"}»`).join("; ").slice(0, 350)) : ""}`).join("\n");
-      const text = `📝 <b>Нова пропозиція</b> від ${x.tgEsc(who)}\n${x.tgEsc(String(pr.summary || "").slice(0, 300))}${ch ? "\n" + ch : ""}${H ? `\n\nБез відповіді застосується сама через ${H} год.` : ""}`;
-      const d = a => cbd(a, pr, tid, pid);
-      const kb = Buffer.byteLength(d("h")) <= 64 ? { reply_markup: { inline_keyboard: [[{ text: "✅ Прийняти", callback_data: d("o") }, { text: "❌ Відхилити", callback_data: d("n") }]] } } : {};
+      const [text, kb] = propMsg(tid, pid, pr);
       for (const [chat, l] of Object.entries(c.chats || {})) if (l.uid !== by && may(user(l.uid), tid)) x.tgSend(chat, text, kb);
     }
   }
+  function listTg(chat, u) {
+    const tid = x.treeOf(u); if (!may(u, tid)) return x.tgSend(chat, "Пропозиції бачить і вирішує лише адміністратор.");
+    const L = Object.entries(x.C(tid).proposals).filter(([, p]) => p).sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+    if (!L.length) return x.tgSend(chat, "✅ Нових пропозицій від рідних немає.");
+    x.tgSend(chat, `Чекають рішення: ${L.length}${L.length > 10 ? ". Показую перші 10" : ""}.`);
+    L.slice(0, 10).forEach(([pid, pr], i) => setTimeout(() => { const [t, kb] = propMsg(tid, pid, pr); x.tgSend(chat, t, kb); }, 400 * (i + 1)));
+  }
   function callback(chat, cq) {
-    const m = /^a:([onmt]):([0-9a-f]{8}):([a-z0-9_-]{2,40}):([A-Za-z0-9_-]{1,80})$/.exec(cq.data || ""); if (!m) return false;
+    const m = /^a:([onmth]):([0-9a-f]{8}):([a-z0-9_-]{2,40}):([A-Za-z0-9_-]{1,80})$/.exec(cq.data || ""); if (!m) return false;
     const l = (x.tgCfg().chats || {})[chat], u = l && user(l.uid);
     if (!may(u, m[3])) { x.tgSend(chat, "Вирішувати пропозиції може лише адміністратор."); return true; }
-    const r = decide(m[3], m[4], m[1] === "n" ? "no" : "ok", u, m[2], m[1] === "m" || m[1] === "t" ? m[1] : undefined);
+    const r = decide(m[3], m[4], m[1] === "n" ? "no" : m[1] === "h" ? "hold" : "ok", u, m[2], m[1] === "m" || m[1] === "t" ? m[1] : undefined);
+    if (r.ok && m[1] === "h") { const pr = x.C(m[3]).proposals[m[4]]; if (pr) x.tgCall("editMessageReplyMarkup", { chat_id: chat, message_id: cq.message.message_id, reply_markup: propMsg(m[3], m[4], pr)[1].reply_markup || { inline_keyboard: [] } }).catch(() => {}); x.tgSend(chat, r.hold ? "⏸ Затримано: без тебе не застосується." : "▶️ Затримку знято."); return true; }
     if (r.conflicts) { askTg(m[3], m[4], x.C(m[3]).proposals[m[4]], r.conflicts, chat); return true; }
     if (r.ok || r.gone) x.tgCall("editMessageReplyMarkup", { chat_id: chat, message_id: cq.message.message_id, reply_markup: { inline_keyboard: [] } }).catch(() => {});
     x.tgSend(chat, r.ok ? (r.act === "ok" ? "✅ Прийнято, зміни вже в дереві." : "❌ Відхилено, дерево не змінилося.") : x.tgEsc(r.error));
@@ -410,6 +434,10 @@ module.exports = function (x) {
       if (!x.isSite(u)) return J(u ? 403 : 401, { error: "permission_denied" });
       copied("json"); return J(200, { ok: true });
     }
+    if (p === "/api/helper/props" && req.method === "GET") {   // що саме пропонують рідні, для картки в програмі
+      if (!u || (u.role !== "admin" && u.role !== "editor")) return J(u ? 403 : 401, { error: "permission_denied" });
+      const cs = x.C(T); return J(200, Object.entries(cs.proposals).filter(([, q]) => q).map(([id, q]) => { const P = plan(cs, q); return { id, ch: details(cs, q, P, true), conf: P.conf }; }));
+    }
     if (p === "/api/helper/weekly") {
       if (!x.isSite(u)) return J(u ? 403 : 401, { error: "Лише для адміністратора сайту." });
       const tid = x.treeOf(u);
@@ -541,5 +569,5 @@ module.exports = function (x) {
     if (before && data.upd === before.upd) data.upd++;
   }
 
-  return { undo, fill, watch, okDate, bump, copied, health, parseBat, stamp, weekly, plan, merge3, CONFLICT, api, onRecord, onRegister, onProps, callback, autoRun };
+  return { listTg, propMsg, details, undo, fill, watch, okDate, bump, copied, health, parseBat, stamp, weekly, plan, merge3, CONFLICT, api, onRecord, onRegister, onProps, callback, autoRun };
 };

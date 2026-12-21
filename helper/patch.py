@@ -45,6 +45,10 @@ if 'h.copied(' not in s:
     assert s.count('last: config.lastFull, check:')==2; s=s.replace('last: config.lastFull, check:','last: config.lastFull, manual: config.lastCopy || null, check:')
 # будь-яка зміна в дереві одразу будить екран помічника
 if 'h.bump()' not in s: r('function broadcast(msg, tid) {\n','function broadcast(msg, tid) {\n  helperTry((h) => h.bump());\n')
+# команда /props у боті
+if 'h.listTg(' not in s:
+    r('let cs = C(treeOf(u));\n  if (/^\\/cancel/.test(text))','let cs = C(treeOf(u));\n  if (/^\\/(props|пропозиції)/.test(text) && helper) return void helperTry((h) => h.listTg(chat, u));\n  if (/^\\/cancel/.test(text))')
+    r('{ command: "help", description:','{ command: "props", description: "Пропозиції рідних (для адміністратора)" }, { command: "help", description:')
 # люди без «невідомих осіб» і в списку дерев
 OLD='people: Object.keys(C(id).people).length }))'
 if OLD in s: r(OLD,'people: Object.values(C(id).people).filter((q) => q && !q.placeholder).length }))')
@@ -66,6 +70,20 @@ if 'bdg-a' not in s:
     OA,NA='не з роду, ця людина перейде в архів.','не з роду, ця людина отримає в дереві позначку «А» (архів).'
     assert OA in s; s=s.replace(OA,NA)
     r('    if (p.death || p.deceased) icon("d", n.x + GW - 15, n.y + 15);','    if (p.death || p.deceased) icon("d", n.x + GW - 15, n.y + 15);\n    if (isArchived(p)) { ctx.fillStyle = "#8a5a12"; ctx.beginPath(); ctx.arc(n.x + 15, n.y + 38, 9, 0, 7); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = `800 11px ${F}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText("А", n.x + 15, n.y + 38.5); }')
+if 'pr-det' not in s:
+    r('<div>${esc(pr.summary || "")}</div>${prWhen(pr)}</div>\n        <div class="actions" style="margin-top:8px"><button class="primary small" data-pr-ok','<div>${esc(pr.summary || "")}</div><div class="pr-det" data-pr-det="${esc(pr.id)}">${window.RV ? `<p class="muted small-t">Завантажую, що саме змінено…</p>` : ""}</div>${prWhen(pr)}</div>\n        <div class="actions" style="margin-top:8px"><button class="primary small" data-pr-ok')
+    r('  document.querySelectorAll("[data-pr-ok]").forEach(b => b.onclick = () => acceptProposal(b.dataset.prOk));','  document.querySelectorAll("[data-pr-ok]").forEach(b => b.onclick = () => acceptProposal(b.dataset.prOk));\n  if (window.RV && document.querySelector("[data-pr-det]")) loadPropDet();')
+    r('function updateMoreBadge() {','''async function loadPropDet() {
+  let L; try { L = await window.RV.api("GET", "/api/helper/props"); } catch { document.querySelectorAll("[data-pr-det]").forEach(e => e.innerHTML = ""); return; }
+  for (const el of document.querySelectorAll("[data-pr-det]")) {
+    const q = L.find(v => v.id === el.dataset.prDet);
+    if (!q) { el.innerHTML = ""; continue; }
+    el.innerHTML = q.ch.map(c => `<div class="pd"><div class="pd-h">${c.k === "new" ? "Додати" : c.k === "del" ? "Видалити" : "Змінити"}: <b>${esc(c.name)}</b></div>${c.f.length ? `<table>${c.f.map(f => `<tr><th>${esc(f.l)}</th><td>${f.c || c.k === "new" ? esc(f.b) : `<del>${esc(f.a || "порожньо")}</del><span aria-hidden="true"> → </span><ins>${esc(f.b || "порожньо")}</ins>`}</td></tr>`).join("")}</table>` : ""}${c.more && c.more.length ? `<p class="muted small-t">Також: ${esc(c.more.join(", "))}</p>` : ""}${c.img && c.img.length ? `<div class="pd-img">${c.img.map(a => `<img src="/_blob/${encodeURIComponent(a)}" alt="Нове фото" loading="lazy">`).join("")}</div>` : ""}</div>`).join("") || `<p class="muted small-t">Ці зміни вже є в дереві.</p>`;
+    if (q.conf.length) el.insertAdjacentHTML("beforeend", `<p class="small-t" style="color:#b7791f">Частину полів змінили й ви. Після «Прийняти» програма спитає, що лишити.</p>`);
+  }
+}
+function updateMoreBadge() {''')
+    r('.bdg-d{margin-left:auto}','.bdg-d{margin-left:auto}\\n.pr-det{margin-top:8px}.pd{border-top:1px solid var(--line);padding:8px 0 4px}.pd-h{margin-bottom:4px}.pd table{border-collapse:collapse;width:100%}.pd th{text-align:left;font-weight:500;color:var(--muted,#777);padding:3px 10px 3px 0;vertical-align:top;white-space:nowrap;width:1%}.pd td{padding:3px 0;overflow-wrap:anywhere}.pd del{opacity:.65}.pd ins{text-decoration:none;font-weight:600}.pd-img{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.pd-img img{width:72px;height:72px;object-fit:cover;border-radius:8px}\\n@media(max-width:600px){.pd th{white-space:normal;width:35%}}')
 if 'askClash' not in s:
     r('async function acceptProposal(id, quiet) {\n  const pr = proposals.find(p => p.id === id); if (!pr) return;','''async function acceptProposal(id, quiet, choice) {
   const pr = proposals.find(p => p.id === id); if (!pr) return;
